@@ -195,9 +195,9 @@ export default function PresetChips({
 
         <div className="space-y-1.5">
           {PRESET_ROWS.map((row, ri) => (
-            // seven to a row, lined up in columns: with seven presets per row a
-            // wrapping flex row broke into two ragged lines on a phone
-            <div key={ri} className="grid grid-cols-7 items-center gap-1.5">
+            // eight to a row, lined up in columns: a wrapping flex row broke
+            // into two ragged lines on a phone
+            <div key={ri} className="grid grid-cols-8 items-center gap-1.5">
               {/* the typed box opens the first row */}
               {ri === 0 && onInsertText && (
                 <button

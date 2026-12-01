@@ -9,11 +9,13 @@
 /** quick-insert chips, in display order: verse family, chorus family, the rest */
 // (the ＋글자 chip rides at the head of the first row, so it holds seven too)
 export const PRESET_ROWS = [
-  ["Int4", "Int8", "V", "V1", "V2", "V3"],
-  ["PC", "C", "C1", "C2", "C3", "C4", "B"],
-  ["Itl2", "Itl4", "Itl8", "Tag", "Out", "Rit", "Next"],
+  ["Int4", "Int8", "V", "V1", "V2", "V3", "V4"],
+  ["PC", "C", "C1", "C2", "C3", "C4", "B", "Pray"],
+  ["Itl2", "Itl4", "Itl8", "Tag", "Out4", "Out8", "Rit", "Next"],
 ];
-export const ALL_PRESETS = PRESET_ROWS.flat();
+/** Former chips: boxes already in a 송폼 keep behaving and looking like presets. */
+const RETIRED_PRESETS = ["Int2", "Out"];
+export const ALL_PRESETS = [...PRESET_ROWS.flat(), ...RETIRED_PRESETS];
 
 /** A preset chip drops in as its own box, labeled exactly like the chip. */
 export const presetInsertText = (p: string) => p;
@@ -26,16 +28,18 @@ const RED = "#dc2626";
 const GREEN = "#16a34a";
 const SLATE = "#64748b";
 export const DEFAULT_PRESET_COLORS: Record<string, string> = {
-  V: BLUE, V1: BLUE, V2: BLUE, V3: BLUE,
+  V: BLUE, V1: BLUE, V2: BLUE, V3: BLUE, V4: BLUE,
   PC: RED, C: RED, C1: RED, C2: RED, C3: RED,
   C4: RED,
   B: GREEN,
   // structural markers all share one calm tone
   Int4: SLATE, Int8: SLATE,
   Itl2: SLATE, Itl4: SLATE, Itl8: SLATE,
-  Tag: SLATE, Out: SLATE, Rit: SLATE, Next: SLATE,
-  // Int2 was a chip for a while: a form that already holds one keeps its look
-  Int2: SLATE,
+  Out4: SLATE, Out8: SLATE, Rit: SLATE, Next: SLATE, Pray: SLATE,
+  // the tag shares the bridge's color
+  Tag: GREEN,
+  // retired chips (see RETIRED_PRESETS) keep their look
+  Int2: SLATE, Out: SLATE,
 };
 
 /** palette offered when recoloring a preset ("" = no color / inherit) */

@@ -2282,7 +2282,7 @@ export function SheetLightbox({
             {tool !== "erase" && (
             <div className="space-y-1.5">
               {PRESET_ROWS.map((row, ri) => (
-                <div key={ri} className="grid grid-cols-7 items-center gap-1.5">
+                <div key={ri} className="grid grid-cols-8 items-center gap-1.5">
                   {row.map((p) => (
                     <button
                       key={p}
