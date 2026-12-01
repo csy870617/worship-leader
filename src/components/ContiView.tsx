@@ -14,8 +14,12 @@ import { presetInsertText } from "../lib/songForm";
 /** How wide a sheet may be drawn. Past this a sheet stops growing with the
  *  window: a whole staff stretched across a desktop screen reads worse than a
  *  page-shaped one, and the proportions stay those of the sheet itself. */
-const MAX_SHEET_W = 720;
+const MAX_SHEET_W = 960;
 type SheetRect = { x: number; y: number; w: number; h: number };
+// 한 장씩 page: song info above the sheet, or beside it on a wide landscape screen
+const PAGE_ROW = "flex min-h-0 flex-1 flex-col md:landscape:flex-row md:landscape:gap-4";
+const PAGE_SIDE = "shrink-0 md:landscape:w-64 md:landscape:overflow-y-auto";
+const PAGE_SHEET = "mt-1.5 min-h-0 flex-1 md:landscape:mt-0";
 
 type Page =
   | { kind: "info"; item: ContiItem; song: Song; aid?: string; n: number }
@@ -221,11 +225,12 @@ export default function ContiView({
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-white dark:bg-slate-900">
-      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
-        <div className="min-w-0">
-          <p className="truncate text-base font-bold text-slate-900 dark:text-slate-50">{name}</p>
-          <p className="text-xs text-slate-400 dark:text-slate-500">{rows.length}곡</p>
-        </div>
+      {/* one slim line, so the sheets get as much of the screen as possible */}
+      <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-1.5 dark:border-slate-800">
+        <p className="min-w-0 truncate text-base font-bold text-slate-900 dark:text-slate-50">
+          {name}
+          <span className="ml-1.5 text-xs font-normal text-slate-400 dark:text-slate-500">{rows.length}곡</span>
+        </p>
         <div className="flex shrink-0 items-center gap-1.5">
           {/* scroll / page toggle */}
           <div className="flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
@@ -274,7 +279,7 @@ export default function ContiView({
 
       {mode === "scroll" ? (
         <div className="flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-3xl space-y-8 px-4 py-6 pb-24">
+          <div className="mx-auto max-w-5xl space-y-6 px-2 py-3 pb-24">
             {rows.map(({ item, song }, i) => (
               <SongBlock
                 key={item.id}
@@ -290,7 +295,7 @@ export default function ContiView({
       ) : (
         <div className="relative flex-1 overflow-hidden" onWheel={onWheel}>
           <div
-            className="flex h-full justify-center px-3 py-3"
+            className="flex h-full justify-center px-1 py-1.5"
             style={{ touchAction: "pan-y" }}
             onPointerDown={(e) => {
               if (e.pointerType !== "touch") return;
@@ -308,11 +313,13 @@ export default function ContiView({
               swipeRef.current = null;
             }}
           >
-            <div className="flex h-full w-full max-w-3xl flex-col">
+            <div className="flex h-full w-full max-w-5xl flex-col">
+              {/* on a landscape screen the song's title, 송폼 and memo sit in a
+                  column beside the sheet, so the sheet gets the full height */}
               {cur &&
                 (cur.kind === "info" ? (
-                  <>
-                    <div className="shrink-0">
+                  <div className={PAGE_ROW}>
+                    <div className={PAGE_SIDE}>
                       <div className="flex items-baseline gap-2">
                         <span className="text-xl font-extrabold text-indigo-300 dark:text-indigo-400/70">{cur.n}</span>
                         <h2 className="text-xl font-bold text-slate-900 dark:text-slate-50">{cur.song.title}</h2>
@@ -327,7 +334,7 @@ export default function ContiView({
                       <NoteEditor key={cur.item.id} songId={cur.item.id} attach={attach} indent="ml-7" size="lg" />
                     </div>
                     {cur.aid && (
-                      <div className="mt-3 min-h-0 flex-1">
+                      <div className={PAGE_SHEET}>
                         <SheetFigure
                           key={cur.aid}
                           aid={cur.aid}
@@ -338,17 +345,17 @@ export default function ContiView({
                         />
                       </div>
                     )}
-                  </>
+                  </div>
                 ) : (
-                  <>
-                    <div className="mb-1 flex shrink-0 items-baseline gap-2">
-                      <span className="text-sm font-bold text-indigo-300 dark:text-indigo-400/70">{cur.n}</span>
-                      <span className="truncate text-sm font-semibold text-slate-500 dark:text-slate-400">{cur.song.title}</span>
-                    </div>
-                    <div className="mb-1 shrink-0">
+                  <div className={PAGE_ROW}>
+                    <div className={PAGE_SIDE}>
+                      <div className="mb-1 flex items-baseline gap-2">
+                        <span className="text-sm font-bold text-indigo-300 dark:text-indigo-400/70">{cur.n}</span>
+                        <span className="truncate text-sm font-semibold text-slate-500 dark:text-slate-400">{cur.song.title}</span>
+                      </div>
                       <NoteEditor key={cur.item.id} songId={cur.item.id} attach={attach} indent="ml-5" size="sm" />
                     </div>
-                    <div className="min-h-0 flex-1">
+                    <div className={PAGE_SHEET}>
                       <SheetFigure
                         key={cur.aid}
                         aid={cur.aid}
@@ -358,7 +365,7 @@ export default function ContiView({
                         onMenu={() => setSheetMenu({ songId: cur.item.id, aid: cur.aid })}
                       />
                     </div>
-                  </>
+                  </div>
                 ))}
             </div>
           </div>
@@ -565,9 +572,8 @@ function SheetFigure({
     if (fit && wrapRef.current) {
       const cr = wrapRef.current.getBoundingClientRect();
       if (img.naturalWidth && img.naturalHeight && cr.width && cr.height) {
-        // fill the space the page gives it, keep the sheet's own proportions,
-        // and stop short of stretching right across a wide screen
-        const scale = Math.min(cr.width / img.naturalWidth, cr.height / img.naturalHeight, MAX_SHEET_W / img.naturalWidth);
+        // fill the space the page gives it, keeping the sheet's own proportions
+        const scale = Math.min(cr.width / img.naturalWidth, cr.height / img.naturalHeight);
         const next = { w: Math.round(img.naturalWidth * scale), h: Math.round(img.naturalHeight * scale) };
         setFitBox((p) => (p && p.w === next.w && p.h === next.h ? p : next));
       }
@@ -676,15 +682,15 @@ function SheetFigure({
   }
   if (url) {
     return (
-      <div className="relative ml-7 mt-3">
+      <div className="relative mx-auto mt-2" style={{ maxWidth: MAX_SHEET_W }}>
         <img
           ref={imgRef}
           src={url}
           alt="악보"
           onLoad={measure}
           onContextMenu={onMenu ? (e) => { e.preventDefault(); onMenu(); } : undefined}
-          // 스크롤 view: as wide as the column, but no wider than is comfortable
-          style={{ maxWidth: MAX_SHEET_W }}
+          // 스크롤 view: the column's full width (not indented under the song
+          // number), up to a size that still fits a laptop screen's height
           className="block w-full"
         />
         {strokeSvg(w, h)}
@@ -697,7 +703,7 @@ function SheetFigure({
       <div className={fit ? "flex h-full items-center justify-center" : ""}>
         <button
           onClick={sync}
-          className={(fit ? "" : "ml-7 mt-3 ") + "rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold text-indigo-600 dark:bg-slate-800 dark:text-indigo-400"}
+          className={(fit ? "" : "mt-2 ") + "rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold text-indigo-600 dark:bg-slate-800 dark:text-indigo-400"}
         >
           악보 불러오기
         </button>
@@ -706,7 +712,7 @@ function SheetFigure({
   }
   return (
     <div
-      className={(fit ? "h-full" : "ml-7 mt-3 h-24") + " animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800"}
+      className={(fit ? "h-full" : "mt-2 h-24") + " animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800"}
     />
   );
 }
