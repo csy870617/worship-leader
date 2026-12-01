@@ -659,7 +659,9 @@ function SheetFigure({
 
   if (url && fit) {
     return (
-      <div ref={wrapRef} className="relative flex h-full w-full items-center justify-center">
+      // top-aligned: leftover height (a sheet narrower than the screen's shape)
+      // goes below the sheet, not split above and below it
+      <div ref={wrapRef} className="relative flex h-full w-full items-start justify-center">
         <img
           ref={imgRef}
           src={url}
