@@ -180,6 +180,23 @@ export function addSong(input: SongInput): Song {
   emit();
   return song;
 }
+/** Add a copy of a song as the user's own, titled "제목-1" ("제목-2", … when that
+ *  title is taken), with the same keys, tempo, themes and hymn number. */
+export function duplicateSong(id: string): Song | null {
+  const src = byId.get(id);
+  if (!src) return null;
+  const titles = new Set(allSongs.map((s) => s.title));
+  let n = 1;
+  while (titles.has(`${src.title}-${n}`)) n++;
+  return addSong({
+    title: `${src.title}-${n}`,
+    keys: [...src.keys],
+    tempos: [...src.tempos],
+    themes: [...src.themes],
+    hymnNo: src.hymnNo,
+    ...(src.isHymn ? { isHymn: true } : {}),
+  });
+}
 export function updateSong(id: string, input: SongInput) {
   if (userSongs.some((s) => s.id === id)) {
     // user-added song: edit in place
