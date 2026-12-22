@@ -217,9 +217,8 @@ export function setSongNote(id: string, note: string) {
 export function setSongMemo(id: string, memo: string) {
   update(id, (a) => ({ ...a, memo: memo.trim() ? memo : undefined }));
 }
-/** Give a duplicated song the original's 송폼, memo and YouTube links. Sheets
- *  stay with the original: a sheet file shared by two songs would vanish from
- *  both when deleted from one. */
+/** Give a duplicated song the original's 송폼, memo and YouTube links (its
+ *  sheets are copied as new files by copySongSheets). */
 export function copySongTexts(fromId: string, toId: string) {
   const a = store[fromId];
   if (!a) return;

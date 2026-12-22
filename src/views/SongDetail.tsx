@@ -1,6 +1,7 @@
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { duplicateSong, hideSong, isOverridden, isUserSong, removeSong, useSongs } from "../lib/catalog";
 import { copySongTexts } from "../lib/songAttach";
+import { copySongSheets } from "../lib/copySheets";
 import { KeyBadge, TempoBadge, LastUsedBadge } from "../components/Badges";
 import FavoriteButton from "../components/FavoriteButton";
 import AddToContiButton from "../components/AddToContiButton";
@@ -69,13 +70,18 @@ export default function SongDetail() {
               <path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" />
             </svg>
           </button>
-          {/* 복제: a copy as your own song ("제목-1"), opened right away */}
+          {/* 복제: a copy as your own song ("제목-1"), opened right away, its
+              sheets copied in behind */}
           <button
             onClick={() => {
               const copy = duplicateSong(song.id);
               if (!copy) return;
               copySongTexts(song.id, copy.id);
               navigate(`/song/${copy.id}`);
+              // sheets follow on the new song's page as each one is copied
+              void copySongSheets(song.id, copy.id, copy.title).then((failed) => {
+                if (failed) alert(`악보 ${failed}장은 복사하지 못했어요. 원래 곡에서 악보를 연 뒤 다시 복제해 주세요.`);
+              });
             }}
             aria-label="복제"
             title="복제"

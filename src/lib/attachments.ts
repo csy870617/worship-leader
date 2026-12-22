@@ -93,7 +93,10 @@ async function putSheetAt(id: string, dataUrl: string): Promise<void> {
  * stores locally and returns a local id.
  */
 export async function saveSheetFromFile(file: File, title: string): Promise<string> {
-  const dataUrl = await fileToSheetDataUrl(file);
+  return saveSheetDataUrl(await fileToSheetDataUrl(file), title);
+}
+/** Store an already-prepared sheet image (Drive or local, as above). */
+export async function saveSheetDataUrl(dataUrl: string, title: string): Promise<string> {
   if (driveEnabled()) {
     const stamp = new Date().toISOString().slice(0, 10);
     const fileId = await uploadSheet(dataUrl, `${(title || "악보").trim()} ${stamp}.jpg`);
