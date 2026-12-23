@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useSongs } from "../lib/catalog";
 import { useConti, type Conti as ContiList, type ContiItem } from "../lib/useConti";
@@ -32,6 +32,23 @@ const NOTE_HEIGHT_KEY = "wl.contiNoteHeight";
 // (a sliver of the eleventh row stays in view, so it is obvious there is more)
 const CONTI_ROW_H = 49 + 6;
 const CONTI_ROWS_MAX = CONTI_ROW_H * 10 + 14;
+
+/** Where the most recently made conti sits. New ones go to the end but can be
+ *  dragged anywhere, so it's read from the creation time in the id ("c_" +
+ *  base-36 time + random); with none readable, the last one. */
+function newestContiIndex(contis: { id: string }[]): number {
+  let best = contis.length - 1;
+  let bestAt = -1;
+  contis.forEach((c, i) => {
+    const m = /^c_([0-9a-z]{8})[0-9a-z]{0,3}$/.exec(c.id);
+    const at = m ? parseInt(m[1], 36) : -1;
+    if (at > bestAt) {
+      best = i;
+      bestAt = at;
+    }
+  });
+  return best;
+}
 
 
 export default function Conti() {
@@ -142,6 +159,19 @@ export default function Conti() {
   const cDragIdRef = useRef<string | null>(null);
   const cOrderRef = useRef<string[] | null>(null);
   const cListRef = useRef<HTMLUListElement>(null);
+  // open the sheet on the newest conti (it used to open at the oldest ones, with
+  // the one just made out of sight below)
+  useLayoutEffect(() => {
+    const list = cListRef.current;
+    if (!reorderContis || !list) return;
+    const row = list.children[newestContiIndex(contis)] as HTMLElement | undefined;
+    if (!row) return;
+    const l = list.getBoundingClientRect();
+    const r = row.getBoundingClientRect();
+    list.scrollTop += r.top - l.top - (l.height - r.height) / 2;
+    // only when it opens: a sync or a drag meanwhile must not move the list
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reorderContis]);
   const cLpTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cLpStart = useRef<{ x: number; y: number } | null>(null);
   const cCancelLP = () => {
