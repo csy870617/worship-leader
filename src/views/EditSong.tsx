@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { data } from "../data";
 import {
   addSong,
@@ -23,6 +23,8 @@ export default function EditSong() {
 
 function EditSongForm({ id }: { id?: string }) {
   const navigate = useNavigate();
+  // opened from a conti row: the conti, not the song's page, is the entry behind
+  const fromConti = (useLocation().state as { from?: string } | null)?.from === "conti";
   const editing = id != null;
   const existing = editing ? getSongById(id) : undefined;
 
@@ -177,7 +179,8 @@ function EditSongForm({ id }: { id?: string }) {
               removeSong(existing.id);
               // skip the deleted song's own page too (back would show "곡을 찾을
               // 수 없습니다"): return to wherever it was opened from
-              if (historyIdx() >= 2) navigate(-2);
+              if (fromConti && historyIdx() >= 1) navigate(-1);
+              else if (historyIdx() >= 2) navigate(-2);
               else navigate("/browse", { replace: true });
             }
           }}

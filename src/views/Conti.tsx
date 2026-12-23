@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useSongs } from "../lib/catalog";
 import { useConti, type Conti as ContiList, type ContiItem } from "../lib/useConti";
 import { useHistory, daysSince } from "../lib/useHistory";
@@ -35,6 +35,7 @@ const CONTI_ROWS_MAX = CONTI_ROW_H * 10 + 14;
 
 
 export default function Conti() {
+  const navigate = useNavigate();
   const {
     conti, remove, setKey, setPlay, clear, replace,
     contis, activeId, active, createConti, renameConti, setContiOrder, deleteConti, setActive,
@@ -920,12 +921,25 @@ export default function Conti() {
               </div>
 
               {open.has(r.id) && (
-                <SongAttachEditor
-                  songId={r.id}
-                  songTitle={r.song.title}
-                  play={r.play}
-                  onPlayChange={(urls) => setPlay(r.id, urls)}
-                />
+                <>
+                  {/* the song's own details (title, keys, tempo, themes), edited
+                      here like from 찬양목록; 저장/취소 comes back to the conti */}
+                  <button
+                    onClick={() => navigate(`/edit/${r.id}`, { state: { from: "conti" } })}
+                    className="ml-7 mt-1 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 active:bg-slate-100 dark:text-slate-400 dark:active:bg-slate-800"
+                  >
+                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" />
+                    </svg>
+                    곡 정보 수정 (제목·코드·템포·주제)
+                  </button>
+                  <SongAttachEditor
+                    songId={r.id}
+                    songTitle={r.song.title}
+                    play={r.play}
+                    onPlayChange={(urls) => setPlay(r.id, urls)}
+                  />
+                </>
               )}
             </li>
           );
