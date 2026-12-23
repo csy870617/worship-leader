@@ -14,6 +14,20 @@ export function pitchClass(key: string): number | null {
   return k in PITCH ? PITCH[k] : null;
 }
 
+/** Keys in letter order — C, D, E, F, G, A, B, with sharps/flats in between
+ *  (Db after C, Bb before B) and a minor key right after its major. Keys it
+ *  can't read keep their place at the end. */
+export function sortKeys(keys: string[]): string[] {
+  const rank = (k: string) => {
+    const p = pitchClass(k);
+    return p == null ? Infinity : p * 2 + (/m$/.test(k) && !(k in PITCH) ? 1 : 0);
+  };
+  return keys
+    .map((k, i) => ({ k, i, r: rank(k) }))
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map((x) => x.k);
+}
+
 export interface Relation {
   score: number; // higher = smoother
   label: string;

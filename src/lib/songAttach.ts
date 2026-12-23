@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from "react";
 import type { SheetStroke, SheetText } from "./useConti";
 import { getContiState, renamePlayLink, setContiState } from "./useConti";
+import { sortKeys } from "./keys";
 
 export interface SongAttach {
   note?: string; // 송폼 — song form / arrangement notes (e.g. V1, C, Tag)
@@ -38,7 +39,7 @@ export interface SheetOrigin {
  *  (e.g. F then G). Kept comma-joined in the item's `key` ("F,G"), so sync,
  *  share links and older data need no new field. */
 export function chosenKeys(key?: string | null): string[] {
-  return key ? key.split(",").filter(Boolean) : [];
+  return key ? sortKeys(key.split(",").filter(Boolean)) : [];
 }
 
 /** Sheets to show for the chosen key(s): the ones tagged with any of them plus

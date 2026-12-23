@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { staticSongs } from "../data";
 import { TEMPO_LABEL, type Song, type Tempo } from "../types";
-import { bestRelation, type Relation } from "./keys";
+import { bestRelation, sortKeys, type Relation } from "./keys";
 
 // ---- merged catalog = static snapshot + user-added songs, minus hidden ----
 const LS = "wl.userSongs";
@@ -23,7 +23,7 @@ function sanitizeSong(s: any): Song | null {
   return {
     id: s.id,
     title: s.title,
-    keys: arr(s.keys),
+    keys: sortKeys(arr(s.keys)), // always shown C D E F G A B order
     tempos: tempos(s.tempos),
     themes: arr(s.themes),
     hymnNo: typeof s.hymnNo === "number" ? s.hymnNo : null,
@@ -72,7 +72,7 @@ let version = 0;
 // apply a user override (edited base song) on top of the static entry
 function withOverride(s: Song): Song {
   const ov = overrides[s.id];
-  if (!ov) return s;
+  if (!ov) return s.keys.length > 1 ? { ...s, keys: sortKeys(s.keys) } : s;
   return sanitizeSong({ ...s, ...ov, id: s.id }) ?? s;
 }
 
