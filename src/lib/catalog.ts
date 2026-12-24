@@ -99,7 +99,7 @@ function emit() {
   listeners.forEach((l) => l());
 }
 
-const newUserId = () =>
+export const newUserId = () =>
   "u_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 // module-level accessors (used by the cloud sync engine)
@@ -174,8 +174,8 @@ export interface SongInput {
   isHymn?: boolean;
 }
 
-export function addSong(input: SongInput): Song {
-  const song: Song = { id: newUserId(), ...input };
+export function addSong(input: SongInput, id = newUserId()): Song {
+  const song: Song = { id, ...input };
   userSongs = [...userSongs, song];
   emit();
   return song;

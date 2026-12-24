@@ -212,6 +212,10 @@ function update(id: string, fn: (a: SongAttach) => SongAttach) {
   emit();
 }
 
+/** Drop everything attached to a song (the sheet files are the caller's). */
+export function removeSongAttach(id: string) {
+  update(id, () => ({}));
+}
 export function setSongNote(id: string, note: string) {
   update(id, (a) => ({ ...a, note: note.trim() ? note : undefined }));
 }

@@ -6,6 +6,7 @@ import {
   getSongById,
   isOverridden,
   isUserSong,
+  newUserId,
   removeSong,
   resetOverride,
   updateSong,
@@ -14,6 +15,7 @@ import { TEMPO_LABEL, type Tempo } from "../types";
 import { historyIdx } from "../lib/backStack";
 import { sortKeys } from "../lib/keys";
 import { getSongAttach, setSongSheetKey } from "../lib/songAttach";
+import { closeDraft, openDraft } from "../lib/songDraft";
 import SongAttachEditor from "../components/SongAttach";
 
 const KEY_CHOICES = ["C", "C#", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B", "Am", "Bm"];
@@ -30,6 +32,9 @@ function EditSongForm({ id }: { id?: string }) {
   const fromConti = (useLocation().state as { from?: string } | null)?.from === "conti";
   const editing = id != null;
   const existing = editing ? getSongById(id) : undefined;
+  // a new song's id is settled here already, for its links and sheets to go on
+  const [draftId] = useState(newUserId);
+  const songId = id ?? draftId;
 
   const [title, setTitle] = useState(existing?.title ?? "");
   const [keys, setKeys] = useState<string[]>(existing?.keys ?? []);
@@ -43,14 +48,15 @@ function EditSongForm({ id }: { id?: string }) {
   // song — the tag would point at a key the song doesn't have and hide the
   // sheet: it goes back to showing for every key.
   useEffect(() => {
-    if (!id) return;
+    if (!editing) openDraft(songId);
     return () => {
-      const saved = getSongById(id)?.keys;
+      if (!editing) closeDraft(songId);
+      const saved = getSongById(songId)?.keys;
       if (!saved) return;
-      for (const [aid, k] of Object.entries(getSongAttach(id)?.sheetKeys ?? {}))
-        if (!saved.includes(k)) setSongSheetKey(id, aid, null);
+      for (const [aid, k] of Object.entries(getSongAttach(songId)?.sheetKeys ?? {}))
+        if (!saved.includes(k)) setSongSheetKey(songId, aid, null);
     };
-  }, [id]);
+  }, [editing, songId]);
 
   if (editing && !existing) {
     return (
@@ -94,7 +100,7 @@ function EditSongForm({ id }: { id?: string }) {
       updateSong(existing.id, input);
       backToSong(existing.id);
     } else {
-      const song = addSong(input);
+      const song = addSong(input, draftId);
       navigate(`/song/${song.id}`, { replace: true });
     }
   };
@@ -170,19 +176,19 @@ function EditSongForm({ id }: { id?: string }) {
         </div>
       </Section>
 
-      {existing && (
-        <Section label="유튜브 · 악보">
-          <SongAttachEditor
-            songId={existing.id}
-            songTitle={title.trim() || existing.title}
-            keys={sortKeys(keys)}
-            className="space-y-3 rounded-xl border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
-          />
-          <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">
-            유튜브 링크와 악보는 넣거나 고치는 즉시 저장돼요(취소를 눌러도 그대로 남아요).
-          </p>
-        </Section>
-      )}
+      <Section label="유튜브 · 악보">
+        <SongAttachEditor
+          songId={songId}
+          songTitle={title.trim() || existing?.title || ""}
+          keys={sortKeys(keys)}
+          className="space-y-3 rounded-xl border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
+        />
+        <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">
+          {editing
+            ? "유튜브 링크와 악보는 넣거나 고치는 즉시 저장돼요(취소를 눌러도 그대로 남아요)."
+            : "저장을 누르면 곡과 함께 저장되고, 취소하면 함께 지워져요."}
+        </p>
+      </Section>
 
       <Section label="찬송가">
         <button

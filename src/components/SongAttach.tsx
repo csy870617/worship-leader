@@ -28,6 +28,7 @@ import {
   SHEET_MAX,
 } from "../lib/attachments";
 import { driveEnabled } from "../lib/drive";
+import { isDiscardedDraft } from "../lib/songDraft";
 import { getSongById } from "../lib/catalog";
 import { copyText, openExternal, openYouTube } from "../lib/share";
 import { sheetSearchUrl, youtubeSearchUrl } from "../data";
@@ -364,6 +365,12 @@ export default function SongAttachEditor({
         if (sheet.status === "rejected") {
           setErr("악보 저장에 실패했어요");
           // don't leave a stored original behind for a sheet that never got added
+          if (origin.status === "fulfilled" && origin.value) removeSheetEverywhere(origin.value);
+          return;
+        }
+        // 곡 추가 was cancelled while this was still saving
+        if (isDiscardedDraft(songId)) {
+          removeSheetEverywhere(sheet.value);
           if (origin.status === "fulfilled" && origin.value) removeSheetEverywhere(origin.value);
           return;
         }
