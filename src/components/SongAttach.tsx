@@ -94,6 +94,7 @@ export default function SongAttachEditor({
   songTitle,
   withMemo = false,
   className = "mt-1 ml-7 space-y-3 rounded-xl border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900",
+  keys,
   play,
   onPlayChange,
 }: {
@@ -101,6 +102,9 @@ export default function SongAttachEditor({
   songTitle: string;
   withMemo?: boolean;
   className?: string;
+  /** the keys a sheet can be tagged with, when they're being edited around this
+   *  (곡 수정); otherwise the song's own */
+  keys?: string[];
   /** shown inside a conti: the links checked for that conti's playlist, and
    *  how to change them. Without it the boxes set the song's own choice. */
   play?: string[];
@@ -130,7 +134,7 @@ export default function SongAttachEditor({
   const sheetIds = a?.sheets ?? [];
   const sheetTexts = a?.sheetTexts ?? {};
   // a song with several keys can hold a separate sheet per key
-  const songKeys = getSongById(songId)?.keys ?? [];
+  const songKeys = keys ?? getSongById(songId)?.keys ?? [];
   const sheetKeys = a?.sheetKeys ?? {};
   const sheetOrigins = a?.sheetOrigins ?? {};
 

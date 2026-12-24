@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { data } from "../data";
 import {
@@ -12,6 +12,9 @@ import {
 } from "../lib/catalog";
 import { TEMPO_LABEL, type Tempo } from "../types";
 import { historyIdx } from "../lib/backStack";
+import { sortKeys } from "../lib/keys";
+import { getSongAttach, setSongSheetKey } from "../lib/songAttach";
+import SongAttachEditor from "../components/SongAttach";
 
 const KEY_CHOICES = ["C", "C#", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B", "Am", "Bm"];
 
@@ -35,6 +38,20 @@ function EditSongForm({ id }: { id?: string }) {
   const [hymnNo, setHymnNo] = useState(existing?.hymnNo != null ? String(existing.hymnNo) : "");
   const [isHymn, setIsHymn] = useState(existing?.isHymn === true);
 
+  // A sheet can be tagged with a key just picked here. If the form is left
+  // without saving that key (취소, back) — or a tagged key is taken off the
+  // song — the tag would point at a key the song doesn't have and hide the
+  // sheet: it goes back to showing for every key.
+  useEffect(() => {
+    if (!id) return;
+    return () => {
+      const saved = getSongById(id)?.keys;
+      if (!saved) return;
+      for (const [aid, k] of Object.entries(getSongAttach(id)?.sheetKeys ?? {}))
+        if (!saved.includes(k)) setSongSheetKey(id, aid, null);
+    };
+  }, [id]);
+
   if (editing && !existing) {
     return (
       <div className="px-4 py-16 text-center text-slate-500 dark:text-slate-400">
@@ -57,6 +74,9 @@ function EditSongForm({ id }: { id?: string }) {
   };
 
   const save = () => {
+    // a YouTube link still being typed is stored when its field loses focus,
+    // which a tap on 저장 doesn't cause on every phone
+    (document.activeElement as HTMLElement | null)?.blur();
     const t = title.trim();
     if (!t) {
       alert("곡 제목을 입력해 주세요.");
@@ -149,6 +169,20 @@ function EditSongForm({ id }: { id?: string }) {
           ))}
         </div>
       </Section>
+
+      {existing && (
+        <Section label="유튜브 · 악보">
+          <SongAttachEditor
+            songId={existing.id}
+            songTitle={title.trim() || existing.title}
+            keys={sortKeys(keys)}
+            className="space-y-3 rounded-xl border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
+          />
+          <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">
+            유튜브 링크와 악보는 넣거나 고치는 즉시 저장돼요(취소를 눌러도 그대로 남아요).
+          </p>
+        </Section>
+      )}
 
       <Section label="찬송가">
         <button
