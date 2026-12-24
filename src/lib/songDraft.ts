@@ -3,7 +3,10 @@
 // is picked up the next time the form opens. Links and sheets are stored under
 // the id the song will get. Leaving the form without saving throws it all away,
 // files included.
-import type { Tempo } from "../types";
+//
+// 곡 수정 keeps its unsaved changes the same way (bottom of this file); links
+// and sheets there are the song's own already and are never touched.
+import type { Song, Tempo } from "../types";
 import { getSongById, newUserId } from "./catalog";
 import { getSongAttach, removeSongAttach } from "./songAttach";
 import { removeSheetEverywhere } from "./attachments";
@@ -133,11 +136,14 @@ function forget(id: string) {
   const { [id]: gone, ...rest } = pending();
   if (gone) setPending(rest);
 }
+function letGo(id: string) {
+  locks.get(id)?.release();
+  locks.delete(id);
+}
 function finish(id: string) {
   closing.delete(id);
   forget(id);
-  locks.get(id)?.release();
-  locks.delete(id);
+  letGo(id);
   if (getSongById(id)) return;
   discarded.add(id);
   const a = getSongAttach(id);
@@ -145,4 +151,77 @@ function finish(id: string) {
   removeSongAttach(id);
   const files = [...(a.sheets ?? []), ...Object.values(a.sheetOrigins ?? {}).map((o) => o.aid)];
   for (const aid of new Set(files)) void removeSheetEverywhere(aid);
+}
+
+// ---- 곡 수정: unsaved changes to an existing song ----
+
+/** Only the fields that were changed, so picking them up later leaves alone
+ *  whatever else about the song was changed since (another device, say). */
+export type SongEdit = Partial<DraftForm>;
+export const formOf = (s: Song): DraftForm => ({
+  title: s.title,
+  keys: s.keys,
+  tempos: s.tempos,
+  themes: s.themes,
+  hymnNo: s.hymnNo != null ? String(s.hymnNo) : "",
+  isHymn: s.isHymn === true,
+});
+const same = (a: unknown, b: unknown) =>
+  Array.isArray(a) && Array.isArray(b)
+    ? a.length === b.length && a.every((x) => b.includes(x)) // picked in another order
+    : a === b;
+function changes(form: SongEdit, base: DraftForm): SongEdit {
+  return Object.fromEntries(
+    Object.entries(form).filter(([k, v]) => !same(v, base[k as keyof DraftForm]))
+  ) as SongEdit;
+}
+
+const EDITS = "wl.songEdits";
+type Edits = Record<string, { at: number; edit: Record<string, unknown> }>;
+function edits(): Edits {
+  try {
+    const o = JSON.parse(localStorage.getItem(EDITS) || "{}");
+    return o && typeof o === "object" && !Array.isArray(o) ? o : {};
+  } catch {
+    return {};
+  }
+}
+function setEdit(id: string, edit: SongEdit | null) {
+  const { [id]: had, ...rest } = edits();
+  if (!had && !edit) return;
+  // one nobody came back to in a month is dropped along the way
+  const out: Edits = Object.fromEntries(
+    Object.entries(rest).filter(([, v]) => Date.now() - v?.at < 30 * DAY)
+  );
+  if (edit) out[id] = { at: Date.now(), edit };
+  try {
+    localStorage.setItem(EDITS, JSON.stringify(out));
+  } catch {
+    /* quota — the changes just won't survive the app closing */
+  }
+}
+
+/** Changes to this song left behind by the app closing, if any still differ
+ *  from the song as it is now. */
+export function editLeft(id: string): SongEdit | null {
+  const song = getSongById(id);
+  const raw = edits()[id]?.edit;
+  const read = readForm(raw);
+  if (!song || !raw || !read) return null;
+  const kept = Object.fromEntries(Object.entries(read).filter(([k]) => k in raw)) as SongEdit;
+  const edit = changes(kept, formOf(song));
+  return Object.keys(edit).length ? edit : null;
+}
+/** Claim the song's unsaved changes for this page; false when they're being
+ *  made in another tab right now. */
+export const holdEdit = (id: string) => hold("edit:" + id);
+/** Keep what differs from `base`, the song as the form opened on it. */
+export function saveEdit(id: string, form: DraftForm, base: DraftForm) {
+  const edit = changes(form, base);
+  setEdit(id, Object.keys(edit).length ? edit : null);
+}
+/** The form closed (저장, 취소, back): nothing is left unsaved. */
+export function closeEdit(id: string) {
+  setEdit(id, null);
+  letGo("edit:" + id);
 }

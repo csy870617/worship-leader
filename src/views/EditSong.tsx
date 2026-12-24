@@ -16,12 +16,18 @@ import { sortKeys } from "../lib/keys";
 import { getSongAttach, setSongSheetKey, useSongAttach } from "../lib/songAttach";
 import {
   closeDraft,
+  closeEdit,
+  editLeft,
+  formOf,
   hasDraftLeft,
+  holdEdit,
   newDraft,
   openDraft,
   saveDraft,
+  saveEdit,
   takeDraftLeft,
   type SongDraft,
+  type SongEdit,
 } from "../lib/songDraft";
 import SongAttachEditor from "../components/SongAttach";
 
@@ -30,7 +36,35 @@ const KEY_CHOICES = ["C", "C#", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A",
 // remount the form when the route id changes so stale state can't carry over
 export default function EditSong() {
   const { id } = useParams();
-  return id ? <EditSongForm key={id} id={id} /> : <NewSong />;
+  return id ? <ExistingSong key={id} id={id} /> : <NewSong />;
+}
+
+/** 곡 수정 — with the changes that weren't saved yet if the app closed on it */
+function ExistingSong({ id }: { id: string }) {
+  // `mine`: this page keeps the unsaved changes (not another tab on this song)
+  const [open, setOpen] = useState<{ mine: boolean; left?: SongEdit; n: number } | null>(() =>
+    editLeft(id) ? null : { mine: true, n: 0 }
+  );
+  useEffect(() => {
+    if (open) return;
+    let live = true;
+    void holdEdit(id).then(
+      (mine) => live && setOpen({ mine, left: (mine && editLeft(id)) || undefined, n: 0 })
+    );
+    return () => {
+      live = false;
+    };
+  }, [open, id]);
+  if (!open) return null;
+  return (
+    <EditSongForm
+      key={open.n}
+      id={id}
+      left={open.left}
+      keep={open.mine}
+      onStartOver={() => setOpen({ mine: true, n: open.n + 1 })}
+    />
+  );
 }
 
 /** 곡 추가 — carrying on with what was being entered if the app closed on it */
@@ -51,10 +85,14 @@ function NewSong() {
 function EditSongForm({
   id,
   draft,
+  left,
+  keep = true,
   onStartOver,
 }: {
   id?: string;
   draft?: SongDraft;
+  left?: SongEdit;
+  keep?: boolean;
   onStartOver?: () => void;
 }) {
   const navigate = useNavigate();
@@ -65,13 +103,16 @@ function EditSongForm({
   // a new song's id is settled already, for its links and sheets to go on
   const songId = id ?? draft!.id;
 
-  const start = existing ?? draft?.form;
+  // the song as this form opened on it
+  const [base] = useState(() => (existing ? formOf(existing) : undefined));
+  const start = base ? { ...base, ...left } : draft?.form;
+  const resumed = !!left || draft?.resumed === true;
   const [title, setTitle] = useState(start?.title ?? "");
   const [keys, setKeys] = useState<string[]>(start?.keys ?? []);
   const [tempos, setTempos] = useState<Tempo[]>(start?.tempos ?? []);
   const [themes, setThemes] = useState<string[]>(start?.themes ?? []);
-  const [hymnNo, setHymnNo] = useState(start?.hymnNo != null ? String(start.hymnNo) : "");
-  const [isHymn, setIsHymn] = useState(start?.isHymn === true);
+  const [hymnNo, setHymnNo] = useState(start?.hymnNo ?? "");
+  const [isHymn, setIsHymn] = useState(start?.isHymn ?? false);
 
   // A sheet can be tagged with a key just picked here. If the form is left
   // without saving that key (취소, back) — or a tagged key is taken off the
@@ -88,13 +129,19 @@ function EditSongForm({
     };
   }, [editing, songId]);
 
-  // a new song: keep every change, the app may be closed at any moment
+  // keep every change, the app may be closed at any moment
   const attached = useSongAttach()[songId];
   useEffect(() => {
-    if (!editing) saveDraft(songId, { title, keys, tempos, themes, hymnNo, isHymn });
-  }, [editing, songId, title, keys, tempos, themes, hymnNo, isHymn, attached]);
+    const form = { title, keys, tempos, themes, hymnNo, isHymn };
+    if (!editing) saveDraft(songId, form);
+    else if (keep && base) saveEdit(songId, form, base);
+  }, [editing, keep, base, songId, title, keys, tempos, themes, hymnNo, isHymn, attached]);
   useEffect(() => {
-    if (editing) return;
+    if (!editing || !keep) return;
+    void holdEdit(songId);
+    return () => closeEdit(songId);
+  }, [editing, keep, songId]);
+  useEffect(() => {
     // a link still being typed is only stored when its field loses focus
     const onHide = () => {
       const el = document.activeElement;
@@ -102,7 +149,7 @@ function EditSongForm({
     };
     document.addEventListener("visibilitychange", onHide);
     return () => document.removeEventListener("visibilitychange", onHide);
-  }, [editing]);
+  }, []);
 
   if (editing && !existing) {
     return (
@@ -179,16 +226,17 @@ function EditSongForm({
         </button>
       </div>
 
-      {draft?.resumed && (
+      {resumed && (
         <div className="mb-4 flex items-center justify-between gap-3 rounded-lg bg-indigo-50 px-3 py-2 text-sm text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
-          <span>작성하던 내용을 불러왔어요.</span>
+          <span>{editing ? "저장하지 않은 수정 내용을 불러왔어요." : "작성하던 내용을 불러왔어요."}</span>
           <button
             onClick={() => {
-              if (confirm("불러온 내용을 지우고 새로 쓸까요?")) onStartOver?.();
+              if (confirm(editing ? "불러온 수정 내용을 버리고 저장된 내용으로 되돌릴까요?" : "불러온 내용을 지우고 새로 쓸까요?"))
+                onStartOver?.();
             }}
             className="shrink-0 font-semibold underline underline-offset-2"
           >
-            새로 쓰기
+            {editing ? "되돌리기" : "새로 쓰기"}
           </button>
         </div>
       )}
@@ -198,7 +246,7 @@ function EditSongForm({
           제목 *
         </span>
         <input
-          autoFocus={!editing && !draft?.resumed}
+          autoFocus={!editing && !resumed}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="곡 제목"
