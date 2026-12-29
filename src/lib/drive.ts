@@ -85,6 +85,16 @@ function requestToken(prompt: "" | "none"): Promise<string> {
   });
 }
 
+// one consent prompt at a time: the token client has a single callback, so a
+// second request would take it over and leave the first caller waiting for good
+let asking: Promise<string> | null = null;
+function askConsent(): Promise<string> {
+  asking ??= requestToken("").finally(() => {
+    asking = null;
+  });
+  return asking;
+}
+
 async function getToken(interactive: boolean): Promise<string> {
   if (token && tokenUid !== (auth?.currentUser?.uid ?? null)) {
     token = null; // issued for a different signed-in account
@@ -94,13 +104,13 @@ async function getToken(interactive: boolean): Promise<string> {
   // a silent request already running would reject with "needs consent" — an
   // interactive caller (a user tap) must fall back to the consent prompt then,
   // not inherit that failure
-  if (inflight) return interactive ? inflight.catch(() => requestToken("")) : inflight;
+  if (inflight) return interactive ? inflight.catch(askConsent) : inflight;
   const p = (async () => {
     try {
       return await requestToken("none"); // silent first
     } catch {
       if (!interactive) throw new Error("drive_needs_consent");
-      return await requestToken(""); // fall back to interactive consent
+      return await askConsent(); // fall back to interactive consent
     }
   })();
   inflight = p;

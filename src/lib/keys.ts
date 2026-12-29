@@ -7,6 +7,9 @@ const PITCH: Record<string, number> = {
   "F#": 6, Gb: 6, G: 7, "G#": 8, Ab: 8, A: 9, "A#": 10, Bb: 10, B: 11,
 };
 
+/** Every key a song can be saved in, in the order lists and pickers use. */
+export const KEY_CHOICES = ["C", "C#", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B", "Am", "Bm"];
+
 export function pitchClass(key: string): number | null {
   // a minor key ("Am", "F#m") is scored by its tonic like any other key;
   // without this, minor-key songs never got a transition suggestion

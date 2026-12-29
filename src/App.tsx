@@ -30,7 +30,9 @@ export default function App() {
   const navigate = useNavigate();
   const { theme, toggle } = useTheme();
   const { conti } = useConti();
-  const { songs } = useSongs();
+  const { songs, songById } = useSongs();
+  // only songs that still exist, like the 콘티 page itself lists
+  const contiCount = conti.filter((i) => songById.has(i.id)).length;
 
   // start cloud sync, then migrate any legacy per-conti attachments onto songs
   // (after sync is listening so the migration is marked for upload), and once
@@ -102,9 +104,9 @@ export default function App() {
                 >
                   <Icon />
                   {label}
-                  {badge && conti.length > 0 && (
+                  {badge && contiCount > 0 && (
                     <span className="ml-auto rounded-full bg-indigo-600 px-1.5 text-[11px] font-bold leading-5 text-white">
-                      {conti.length}
+                      {contiCount}
                     </span>
                   )}
                 </NavLink>
@@ -174,9 +176,9 @@ export default function App() {
             >
               <Icon />
               {label}
-              {badge && conti.length > 0 && (
+              {badge && contiCount > 0 && (
                 <span className="absolute right-1/2 top-1.5 translate-x-3 rounded-full bg-indigo-600 px-1.5 text-[10px] font-bold leading-4 text-white">
-                  {conti.length}
+                  {contiCount}
                 </span>
               )}
             </NavLink>

@@ -4,6 +4,7 @@ import { data, matchesTitle, normalize, sortKo } from "../data";
 import { useSongs } from "../lib/catalog";
 import { TEMPO_LABEL, type Song } from "../types";
 import { useHistory } from "../lib/useHistory";
+import { KEY_CHOICES } from "../lib/keys";
 import { setLastBrowse } from "../lib/browseState";
 import ChipRow from "../components/ChipRow";
 import SongList from "../components/SongList";
@@ -43,7 +44,7 @@ const KEY_MEMBERS: Record<string, string[]> = {
 const keyMembers = (group: string) => KEY_MEMBERS[group] ?? [group];
 
 // rank a song by its lowest key using the chip order (C, D, Eb, …)
-const KEY_ORDER = new Map(data.keys.map((k, i) => [k, i]));
+const KEY_ORDER = new Map(KEY_CHOICES.map((k, i) => [k, i]));
 const keyRank = (s: Song) =>
   s.keys.length ? Math.min(...s.keys.map((k) => KEY_ORDER.get(k) ?? 99)) : 99;
 

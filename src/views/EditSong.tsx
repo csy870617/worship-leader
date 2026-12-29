@@ -12,7 +12,7 @@ import {
 } from "../lib/catalog";
 import { TEMPO_LABEL, type Tempo } from "../types";
 import { historyIdx } from "../lib/backStack";
-import { sortKeys } from "../lib/keys";
+import { KEY_CHOICES, sortKeys } from "../lib/keys";
 import { getSongAttach, setSongSheetKey, useSongAttach } from "../lib/songAttach";
 import {
   closeDraft,
@@ -30,8 +30,6 @@ import {
   type SongEdit,
 } from "../lib/songDraft";
 import SongAttachEditor from "../components/SongAttach";
-
-const KEY_CHOICES = ["C", "C#", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B", "Am", "Bm"];
 
 // remount the form when the route id changes so stale state can't carry over
 export default function EditSong() {

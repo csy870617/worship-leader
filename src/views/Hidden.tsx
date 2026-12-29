@@ -24,7 +24,7 @@ export default function Hidden() {
 
       {list.length === 0 ? (
         <p className="px-6 py-16 text-center text-sm text-slate-400 dark:text-slate-500">
-          숨긴 곡이 없습니다. 곡 상세에서 “목록에서 숨기기”로 보관할 수 있어요.
+          숨긴 곡이 없습니다. 곡 화면 위쪽의 숨기기 버튼으로 숨길 수 있어요.
         </p>
       ) : (
         <ul className="divide-y divide-slate-100 dark:divide-slate-800">
