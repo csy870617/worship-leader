@@ -1,7 +1,7 @@
 import type { Song } from "../types";
 import type { ContiItem, SheetStroke, SheetText } from "./useConti";
 import { loadSheet } from "./attachments";
-import { chosenKeys, contiForm, contiSheets, getSongAttach, playlistLinks } from "./songAttach";
+import { chosenKeys, contiForm, contiSheets, getSongAttach, playlistLinks, withSongKeys } from "./songAttach";
 import { NEUTRAL_BOX, formBoxColors, itemColor, parseForm } from "./songForm";
 import { youtubePlaylistUrl } from "./share";
 
@@ -243,9 +243,10 @@ export async function buildContiPdf(
 
   // resolve to (song, item, sheet images), reading attachments from the song store
   const entries: { song: Song; item: ContiItem; sheets: SheetImg[] }[] = [];
-  for (const item of items) {
-    const song = songById.get(item.id);
+  for (const it of items) {
+    const song = songById.get(it.id);
     if (!song) continue;
+    const item = withSongKeys(it, song.keys);
     const att = getSongAttach(item.id);
     const sheets: SheetImg[] = [];
     // export only the sheets this conti shows (its key, and the ones checked)

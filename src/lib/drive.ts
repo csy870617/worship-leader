@@ -134,9 +134,18 @@ export async function connectDrive(): Promise<boolean> {
 // ---- Drive REST helpers ----
 const folderKey = () => "wl.driveFolder:" + (auth?.currentUser?.uid || "_");
 
+// shared by uploads running side by side (a cropped sheet and its original), or
+// each would find no folder yet and make its own
+let findingFolder: Promise<string> | null = null;
 async function ensureFolder(): Promise<string> {
   const cached = localStorage.getItem(folderKey());
   if (cached) return cached;
+  findingFolder ??= findOrMakeFolder().finally(() => {
+    findingFolder = null;
+  });
+  return findingFolder;
+}
+async function findOrMakeFolder(): Promise<string> {
   const t = await getToken(true);
   const q = `name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`;
   const r = await fetch(

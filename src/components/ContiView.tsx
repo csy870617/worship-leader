@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
 import type { Song } from "../types";
-import { setContiForm, type ContiItem, type SheetStroke, type SheetText } from "../lib/useConti";
-import { chosenKeys, contiForm, contiSheets, getSongAttach, removeSongSheet, replaceSongSheet, restoreSongSheetOriginal, setSongMemo, setSongNote, setSongSheetDraws, setSongSheetOrigin, setSongSheetTexts, playlistLinks, useSongAttach } from "../lib/songAttach";
+import { getContiState, setContiForm, type ContiItem, type SheetStroke, type SheetText } from "../lib/useConti";
+import { chosenKeys, contiForm, contiSheets, getSongAttach, removeSongSheet, replaceSongSheet, restoreSongSheetOriginal, setSongMemo, setSongNote, setSongSheetDraws, setSongSheetOrigin, setSongSheetTexts, playlistLinks, useSongAttach, withSongKeys } from "../lib/songAttach";
 import { youtubePlaylistUrl, openYouTube } from "../lib/share";
 import { fetchSheetInteractive, loadSheet, removeSheetEverywhere, saveSheetFromFile } from "../lib/attachments";
 import { driveEnabled } from "../lib/drive";
@@ -19,7 +19,9 @@ const MAX_SHEET_W = 960;
 type SheetRect = { x: number; y: number; w: number; h: number };
 // 한 장씩 page: song info above the sheet, or beside it on a wide landscape screen
 const PAGE_ROW = "flex min-h-0 flex-1 flex-col md:landscape:flex-row md:landscape:gap-4";
-const PAGE_SIDE = "shrink-0 md:landscape:w-64 md:landscape:overflow-y-auto";
+// (the column is too narrow for eight preset chips in a row)
+const PAGE_SIDE =
+  "shrink-0 md:landscape:w-64 md:landscape:overflow-y-auto md:landscape:[&_[data-preset-row]]:grid-cols-4";
 const PAGE_SHEET = "mt-1.5 min-h-0 flex-1 md:landscape:mt-0";
 
 type Page =
@@ -139,7 +141,8 @@ export default function ContiView({
     () =>
       items
         .map((it) => ({ item: it, song: songById.get(it.id) }))
-        .filter((r): r is { item: ContiItem; song: Song } => Boolean(r.song)),
+        .filter((r): r is { item: ContiItem; song: Song } => Boolean(r.song))
+        .map((r) => ({ ...r, item: withSongKeys(r.item, r.song.keys) })),
     [items, songById]
   );
 
@@ -194,6 +197,9 @@ export default function ContiView({
   const wheelLock = useRef(false);
   const wheelTimer = useRef<number | undefined>(undefined);
   const onWheel = (e: React.WheelEvent) => {
+    // over a side column with more than fits, the wheel scrolls that
+    const side = (e.target as Element).closest("[data-page-side]");
+    if (side && side.scrollHeight > side.clientHeight && getComputedStyle(side).overflowY === "auto") return;
     // unlock only once the wheel has been quiet for a moment: a trackpad flick
     // keeps sending (inertia) events for a second or more, and a fixed timer
     // let one flick flip several pages
@@ -300,6 +306,8 @@ export default function ContiView({
             style={{ touchAction: "pan-y" }}
             onPointerDown={(e) => {
               if (e.pointerType !== "touch") return;
+              // sideways on the 송폼 or its chips is moving a box, not a page
+              if ((e.target as Element).closest("[data-boxwrap], [data-preset-bar]")) return;
               swipeRef.current = { x: e.clientX, y: e.clientY };
             }}
             onPointerUp={(e) => {
@@ -320,7 +328,7 @@ export default function ContiView({
               {cur &&
                 (cur.kind === "info" ? (
                   <div className={PAGE_ROW}>
-                    <div className={PAGE_SIDE}>
+                    <div data-page-side className={PAGE_SIDE}>
                       <div className="flex items-baseline gap-2">
                         <span className="text-xl font-extrabold text-indigo-300 dark:text-indigo-400/70">{cur.n}</span>
                         <h2 className="text-xl font-bold text-slate-900 dark:text-slate-50">{cur.song.title}</h2>
@@ -349,7 +357,7 @@ export default function ContiView({
                   </div>
                 ) : (
                   <div className={PAGE_ROW}>
-                    <div className={PAGE_SIDE}>
+                    <div data-page-side className={PAGE_SIDE}>
                       <div className="mb-1 flex items-baseline gap-2">
                         <span className="text-sm font-bold text-indigo-300 dark:text-indigo-400/70">{cur.n}</span>
                         <span className="truncate text-sm font-semibold text-slate-500 dark:text-slate-400">{cur.song.title}</span>
@@ -806,7 +814,7 @@ function NoteEditor({
       <SongFormBoxes
         value={contiForm(a, item)}
         onChange={(v) => (item.form != null ? setContiForm(songId, v) : setSongNote(songId, v))}
-        scope={item.form != null ? "conti" : "song"}
+        scope={item.form != null ? getContiState().activeId : "song"}
         onFocus={() => { keepPresetBar(); setShowPresets(true); }}
         onBlur={() => hidePresetBarSoon()}
         onSelect={setFormSel}

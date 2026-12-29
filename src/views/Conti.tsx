@@ -7,7 +7,7 @@ import { decodeConti, youtubePlaylistUrl, copyText, openYouTube } from "../lib/s
 import { deleteDriveFile, driveEnabled, prepareSharedFileId, sharedFileLink, takeSharedFileId, uploadSharedFile } from "../lib/drive";
 import { onAuth } from "../lib/firebase";
 import { buildContiPdf, downloadContiFile } from "../lib/contiPdf";
-import { chosenKeys, contiForm, contiSheets, setSongMemo, setSongNote, playlistLinks, useSongAttach } from "../lib/songAttach";
+import { chosenKeys, contiForm, contiSheets, setSongMemo, setSongNote, playlistLinks, useSongAttach, withSongKeys } from "../lib/songAttach";
 import { useBackDismiss } from "../lib/backStack";
 import { KeyBadge } from "../components/Badges";
 import SongAttachEditor from "../components/SongAttach";
@@ -51,6 +51,15 @@ function newestContiIndex(contis: { id: string }[]): number {
   return best;
 }
 
+
+/** Where a row dragged to height `y` goes: how many of the others lie above it.
+ *  (Counting the dragged row too put it one place further down.) */
+function rowsAbove(list: HTMLElement | null, y: number, dragged: number): number {
+  return Array.from(list?.children ?? []).filter((li, i) => {
+    const r = li.getBoundingClientRect();
+    return i !== dragged && r.top + r.height / 2 < y;
+  }).length;
+}
 
 export default function Conti() {
   const navigate = useNavigate();
@@ -99,6 +108,15 @@ export default function Conti() {
   const [dragOrder, setDragOrder] = useState<ContiItem[] | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   useBackDismiss(confirmRemove != null, () => setConfirmRemove(null));
+  // these ask about the conti on screen: if another device switches it
+  // meanwhile, 확인 would empty, delete or take a song out of a different one
+  useEffect(() => {
+    setConfirmClear(false);
+    setConfirmRemove(null);
+    setConfirmDelete(false);
+  }, [activeId]);
+  // songs deleted from the catalog aren't listed, so they don't count either
+  const songCount = (c: ContiList) => c.items.filter((i) => songById.has(i.id)).length;
   const dragIdRef = useRef<string | null>(null);
   const dragOrderRef = useRef<ContiItem[] | null>(null);
   const lpTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -183,23 +201,13 @@ export default function Conti() {
       cLpTimer.current = null;
     }
   };
-  const cIndexFromY = (y: number) => {
-    const list = cListRef.current;
-    if (!list) return -1;
-    const lis = Array.from(list.children) as HTMLElement[];
-    for (let i = 0; i < lis.length; i++) {
-      const r = lis[i].getBoundingClientRect();
-      if (y < r.top + r.height / 2) return i;
-    }
-    return lis.length - 1;
-  };
   /** Move the dragged conti to wherever the pointer is now. */
   const cReorderTo = (y: number) => {
     const order = cOrderRef.current;
     if (!order || !cDragIdRef.current) return;
-    const to = cIndexFromY(y);
     const from = order.indexOf(cDragIdRef.current);
-    if (to < 0 || from < 0 || to === from) return;
+    const to = rowsAbove(cListRef.current, y, from);
+    if (from < 0 || to === from) return;
     const next = order.slice();
     const [moved] = next.splice(from, 1);
     next.splice(to, 0, moved);
@@ -284,6 +292,7 @@ export default function Conti() {
       return;
     }
     // touch: hold briefly so a plain tap/scroll isn't mistaken for a drag
+    cCancelLP(); // a second finger replaces the first's hold
     cLpStart.current = { x: e.clientX, y: e.clientY };
     cLpTimer.current = setTimeout(() => {
       cLpStart.current = null;
@@ -338,16 +347,6 @@ export default function Conti() {
     if (cAutoRaf.current != null) cancelAnimationFrame(cAutoRaf.current);
   }, []);
 
-  const indexFromY = (y: number) => {
-    const list = listRef.current;
-    if (!list) return -1;
-    const lis = Array.from(list.children) as HTMLElement[];
-    for (let i = 0; i < lis.length; i++) {
-      const rect = lis[i].getBoundingClientRect();
-      if (y < rect.top + rect.height / 2) return i;
-    }
-    return lis.length - 1;
-  };
   const cancelLP = () => {
     lpStart.current = null;
     if (lpTimer.current) {
@@ -365,7 +364,7 @@ export default function Conti() {
   // preview the reorder locally during the drag, commit once on drop
   const beginDrag = (id: string) => {
     dragIdRef.current = id;
-    // only the rows that are drawn: indexFromY counts rendered <li>s, and an
+    // only the rows that are drawn: rowsAbove counts rendered <li>s, and an
     // item whose song no longer exists isn't one of them — keeping it here put
     // every drop one slot off. endDrag re-applies this order to the full conti.
     const snap = conti.filter((it) => songById.has(it.id));
@@ -415,9 +414,9 @@ export default function Conti() {
     const id = dragIdRef.current;
     const order = dragOrderRef.current;
     if (!id || !order) return;
-    const to = indexFromY(y);
     const from = order.findIndex((it) => it.id === id);
-    if (to < 0 || from < 0 || to === from) return;
+    const to = rowsAbove(listRef.current, y, from);
+    if (from < 0 || to === from) return;
     const next = order.slice();
     const [it] = next.splice(from, 1);
     next.splice(to, 0, it);
@@ -439,6 +438,7 @@ export default function Conti() {
     // a held 송폼 box is starting its own drag (at 250 ms), not asking to
     // remove the song
     if (t.closest("button, input, a, textarea, [data-drag-handle], [data-boxwrap]")) return;
+    cancelLP(); // a second finger replaces the first's hold
     lpStart.current = { x: e.clientX, y: e.clientY };
     lpTimer.current = setTimeout(() => setConfirmRemove(id), 500);
   };
@@ -458,7 +458,10 @@ export default function Conti() {
 
   const displayItems = dragOrder ?? conti;
   const rows = useMemo(
-    () => displayItems.map((it) => ({ ...it, song: songById.get(it.id)! })).filter((r) => r.song),
+    () =>
+      displayItems
+        .filter((it) => songById.has(it.id))
+        .map((it) => ({ ...withSongKeys(it, songById.get(it.id)!.keys), song: songById.get(it.id)! })),
     [displayItems, songById]
   );
 
@@ -706,7 +709,7 @@ export default function Conti() {
         >
           {contis.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.name} ({c.items.length}곡)
+              {c.name} ({songCount(c)}곡)
             </option>
           ))}
         </select>
@@ -1428,7 +1431,7 @@ export default function Conti() {
                   </span>
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-700 dark:text-slate-200">
                     {c.name}
-                    <span className="ml-1 text-xs font-normal text-slate-400">({c.items.length}곡)</span>
+                    <span className="ml-1 text-xs font-normal text-slate-400">({songCount(c)}곡)</span>
                   </span>
                 </li>
               ))}

@@ -44,6 +44,14 @@ export function chosenKeys(key?: string | null): string[] {
   return key ? sortKeys(key.split(",").filter(Boolean)) : [];
 }
 
+/** A conti item with only the chosen keys its song still has: one taken off the
+ *  song since would go on being shown, with no button left to clear it. */
+export function withSongKeys<T extends { key?: string }>(item: T, songKeys: string[]): T {
+  const chosen = chosenKeys(item.key);
+  const left = chosen.filter((k) => songKeys.includes(k));
+  return left.length === chosen.length ? item : { ...item, key: left.join(",") || undefined };
+}
+
 /** Sheets to show for the chosen key(s): the ones tagged with any of them plus
  *  every untagged (shared) sheet, in the song's own sheet order. With no key
  *  chosen — or no per-key tagging at all — every sheet is returned. */
@@ -269,16 +277,19 @@ export function playlistLinks(a?: SongAttach | null, pick?: string[]): string[] 
 export function setSongYoutubeAt(id: string, index: number, url: string | null) {
   const old: string | undefined = youtubeLinks(store[id])[index];
   const v = url?.trim();
+  let twice = false;
   update(id, (a) => {
     const links = youtubeLinks(a);
     if (v) {
       if (index < links.length) links[index] = v;
       else links.push(v);
     } else if (index < links.length) links.splice(index, 1);
-    // an edited link stays checked for the playlist; a removed one drops out.
+    // an edited link stays checked for the playlist; a removed one drops out
+    // (unless the same link is in the list a second time).
     // Down to one link there's nothing to choose: start over from "the first"
-    const play =
-      links.length > 1 ? a.youtubePlay?.flatMap((u) => (u === old ? (v ? [v] : []) : [u])) : undefined;
+    twice = links.includes(old);
+    const now = [...(twice ? [old] : []), ...(v ? [v] : [])];
+    const play = links.length > 1 ? a.youtubePlay?.flatMap((u) => (u === old ? now : [u])) : undefined;
     // its note goes along too (sanitizing drops the notes of links that are gone)
     const notes = { ...a.youtubeNotes };
     if (old && v && notes[old]) notes[v] = notes[old];
@@ -292,7 +303,7 @@ export function setSongYoutubeAt(id: string, index: number, url: string | null) 
     };
   });
   // and every conti that checked it for its own playlist follows along
-  if (old && old !== v) renamePlayLink(id, old, v || null);
+  if (old && old !== v && !twice) renamePlayLink(id, old, v || null);
 }
 /** Move the link at `from` to `to`; playlists play in this order. What was
  *  checked stays checked — also when that was just "the first link". */

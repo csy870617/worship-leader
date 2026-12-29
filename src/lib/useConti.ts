@@ -168,7 +168,12 @@ export function renamePlayLink(songId: string, old: string, next: string | null)
     items: c.items.map((i) => {
       if (i.id !== songId || !i.play?.includes(old)) return i;
       changed = true;
-      return { ...i, play: i.play.flatMap((u) => (u === old ? (next ? [next] : []) : [u])) };
+      const play = i.play.flatMap((u) => (u === old ? (next ? [next] : []) : [u]));
+      if (play.length) return { ...i, play };
+      // its only choice is gone: back to the song's own, or the song would
+      // stay out of this conti's playlist whatever link is added later
+      const { play: _omit, ...rest } = i;
+      return rest;
     }),
   }));
   if (changed) commit({ ...state, contis });

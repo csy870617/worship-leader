@@ -11,6 +11,7 @@ import {
   subscribePresetColors,
   withRepeat,
 } from "../lib/songForm";
+import { afterPress } from "../lib/press";
 
 /**
  * 송폼 editor: the form is a row of boxes, not a line of text.
@@ -58,6 +59,9 @@ const preventScroll = (e: TouchEvent) => e.preventDefault();
 
 /** how close two taps on one box must be to count as a double tap */
 const DOUBLE_TAP_MS = 400;
+
+/** anything but a text box with nothing typed in it */
+const filled = (it: FormItem) => it.preset || !!it.text.trim();
 
 export default function SongFormBoxes({
   value,
@@ -185,12 +189,24 @@ export default function SongFormBoxes({
       if (sheetEditor && !sheetEditor.contains(rowRef.current)) return;
       const from = redo ? redoRef.current : undoRef.current;
       const to = redo ? undoRef.current : redoRef.current;
-      const v = from.pop();
-      if (v == null) return;
+      // a step that only differs by a still-blank box is no step of its own
+      const now = serializeForm(itemsRef.current.filter(filled));
+      let next: FormItem[];
+      let v: string;
+      do {
+        const popped = from.pop();
+        if (popped == null) return;
+        next = parseForm(popped).filter(filled);
+        v = serializeForm(next);
+      } while (v === now);
       e.preventDefault();
       e.stopPropagation();
       to.push(valueRef.current);
       lastPush.current = { at: 0, typing: false };
+      // typing goes on only if the same box is still there to type in
+      const ti = typingIdRef.current;
+      if (ti != null && (next.length !== itemsRef.current.length || next[Number(ti.slice(1))]?.preset !== false))
+        stopTyping();
       setSel(null);
       setCaret(null); // positional id — may name a different box after undo
       onSelectRef.current?.("");
@@ -199,14 +215,73 @@ export default function SongFormBoxes({
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
+  /** End typing without the blur tidying up blank boxes: the caller is about to
+   *  store the boxes itself, and ids (positions) must not shift under it. */
+  const quietBlur = useRef(false);
+  const stopTyping = () => {
+    quietBlur.current = true;
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    quietBlur.current = false;
+    typingIdRef.current = null;
+    setTypingId(null);
+  };
   // Box ids are positions, so a box added in front of the one being typed in
   // would take over its <input> — the next keystrokes would rewrite the new box.
   // Typing ends first instead.
   const endTypingIfShifted = (at: number) => {
     const ti = typingIdRef.current;
     if (ti == null || at > Number(ti.slice(1))) return;
-    setTypingId(null);
-    (document.activeElement as HTMLElement | null)?.blur?.();
+    stopTyping();
+  };
+  /** Put a new box at `at` (a chip tapped or dropped, or ＋글자). */
+  const place = (at: number, text: string, preset: boolean) => {
+    let cur = itemsRef.current;
+    const ti = typingIdRef.current;
+    const t = ti == null ? -1 : Number(ti.slice(1));
+    // typing moves on to the new box, or would be shifted by it
+    if (t >= 0 && (!preset || at <= t)) {
+      stopTyping();
+      // a box left blank is abandoned
+      if (cur[t] && !filled(cur[t])) {
+        cur = cur.filter((_, i) => i !== t);
+        if (t < at) at--;
+      }
+    }
+    const next = [...cur.slice(0, at), { id: "new", text, preset }, ...cur.slice(at)];
+    // keep the caret on a freshly added text box so it can be typed into,
+    // and leave the insertion point right after it so the next chip
+    // continues the row instead of jumping to the end
+    focusIdRef.current = preset ? null : `b${at}`;
+    setCaret({ id: `b${at}`, side: "after" });
+    setSel(null);
+    onSelectRef.current?.("");
+    if (serializeForm(next) !== valueRef.current) commit(next);
+    else force((n) => n + 1); // the same blank box again: just back to typing in it
+  };
+  /** Take out boxes left blank, keeping the selection on the boxes it was on. */
+  const sweepBlanks = () => {
+    if (dragIdRef.current) return; // the drag tidies up when it ends
+    const cur = itemsRef.current;
+    const next = cur.filter((it) => filled(it) || it.id === typingIdRef.current);
+    if (next.length === cur.length) return;
+    const moved = (id: string) => {
+      const i = next.findIndex((it) => it.id === id);
+      return i < 0 ? null : `b${i}`;
+    };
+    setSel((s) => s && moved(s));
+    setCaret((c) => {
+      const id = c && moved(c.id);
+      return id ? { id, side: c!.side } : null;
+    });
+    if (typingIdRef.current) {
+      typingIdRef.current = moved(typingIdRef.current);
+      setTypingId(typingIdRef.current);
+      focusIdRef.current = typingIdRef.current;
+    }
+    const last = lastTapRef.current;
+    const lastId = last && moved(last.id);
+    lastTapRef.current = lastId ? { ...last!, id: lastId } : null;
+    commit(next);
   };
   const activate = () => {
     const ctl: Ctl = {
@@ -220,17 +295,7 @@ export default function SongFormBoxes({
         const c = caretRef.current;
         const i = c ? cur.findIndex((it) => it.id === c.id) : -1;
         const at = i < 0 ? cur.length : c!.side === "after" ? i + 1 : i;
-        endTypingIfShifted(at);
-        const box: FormItem = { id: "new", text, preset };
-        const next = [...cur.slice(0, at), box, ...cur.slice(at)];
-        // keep the caret on a freshly added text box so it can be typed into,
-        // and leave the insertion point right after it so the next chip
-        // continues the row instead of jumping to the end
-        focusIdRef.current = preset ? null : `b${at}`;
-        setCaret({ id: `b${at}`, side: "after" });
-        setSel(null);
-        onSelect?.("");
-        commit(next);
+        place(at, text, preset);
       },
     };
     ctl.hover = (x, y) => {
@@ -242,14 +307,7 @@ export default function SongFormBoxes({
       const at = chipSlot(x, y)?.at;
       setDropAt(null);
       if (at == null) return false;
-      endTypingIfShifted(at);
-      const cur = itemsRef.current;
-      const next = [...cur.slice(0, at), { id: "new", text, preset }, ...cur.slice(at)];
-      focusIdRef.current = preset ? null : `b${at}`;
-      setCaret({ id: `b${at}`, side: "after" });
-      setSel(null);
-      onSelect?.("");
-      commit(next);
+      place(at, text, preset);
       return true;
     };
     ctl.cancelHover = () => setDropAt(null);
@@ -317,6 +375,9 @@ export default function SongFormBoxes({
         document.removeEventListener("pointercancel", o.cancel, true);
       }
       if (activeCtl && activeCtl === myCtl.current) activeCtl = null;
+      // gone mid-typing (another page): a blank box gets no blur to remove it
+      const kept = itemsRef.current.filter(filled);
+      if (kept.length < itemsRef.current.length) onChangeRef.current(serializeForm(kept));
     },
     []
   );
@@ -411,8 +472,7 @@ export default function SongFormBoxes({
     const carried = dragIdRef.current;
     // a blank box whose typing the drag ended is abandoned, as on any blur —
     // except the one carried, which is still to be typed in where it lands
-    const next =
-      orderRef.current?.filter((it) => it.preset || it.text.trim() || it.id === carried) ?? null;
+    const next = orderRef.current?.filter((it) => filled(it) || it.id === carried) ?? null;
     dragIdRef.current = null;
     orderRef.current = null;
     setDragId(null);
@@ -457,13 +517,19 @@ export default function SongFormBoxes({
   const onBoxPointerDown = (e: React.PointerEvent, id: string) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     suppressClickRef.current = false;
-    activate();
+    cancelLP(); // a second finger replaces the first's hold
+    // touch: this may be the start of a scroll — the field becomes the active
+    // one on the tap or the hold, not yet
+    if (e.pointerType === "mouse") activate();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     lpStart.current = { x: e.clientX, y: e.clientY, id };
     if (e.pointerType !== "mouse") {
       // touch: hold briefly, so a tap still selects and a swipe still scrolls
       const { pointerId } = e;
-      lpTimer.current = setTimeout(() => beginDrag(id, pointerId), 250);
+      lpTimer.current = setTimeout(() => {
+        activate();
+        beginDrag(id, pointerId);
+      }, 250);
     }
   };
   const onBoxPointerMove = (e: React.PointerEvent) => {
@@ -483,12 +549,19 @@ export default function SongFormBoxes({
       /* already released */
     }
     const wasDragging = dragIdRef.current != null;
+    const pressed = lpStart.current != null;
     cancelLP();
     if (wasDragging) {
       suppressClickRef.current = true;
       endDrag();
       return;
     }
+    // a swipe, or a touch the browser took over for scrolling, isn't a tap
+    if (!pressed || e.type === "pointercancel") {
+      lastTapRef.current = null;
+      return;
+    }
+    if (e.pointerType !== "mouse") activate();
     // which side of the box was tapped — that's where the next chip goes
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const side: "before" | "after" = e.clientX < r.left + r.width / 2 ? "before" : "after";
@@ -622,7 +695,9 @@ export default function SongFormBoxes({
                   setTypingId((id) => (id === item.id ? null : id));
                   // an abandoned empty box removes itself — not one let go of
                   // for a drag (it's being carried; endDrag tidies up the rest)
-                  if (!item.text.trim() && !dragIdRef.current) removeItem(item.id);
+                  if (quietBlur.current || dragIdRef.current || item.text.trim()) return;
+                  typingIdRef.current = null;
+                  afterPress(() => rowRef.current && sweepBlanks());
                 }}
               />
             )}

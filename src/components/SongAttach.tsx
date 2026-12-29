@@ -1,3 +1,4 @@
+import { afterPress } from "../lib/press";
 import { useEffect, useRef, useState } from "react";
 import type { SheetStroke, SheetText } from "../lib/useConti";
 import {
@@ -128,7 +129,6 @@ export default function SongAttachEditor({
 }) {
   const attach = useSongAttach();
   const a = attach[songId];
-  const youtubeUrl = a?.youtube;
   const ytLinks = youtubeLinks(a);
   // with two or more links each gets a box: checked ones go into the playlist
   const ytPlay = ytLinks.length > 1 ? playlistLinks(a, onPlayChange ? play : undefined) : null;
@@ -138,14 +138,48 @@ export default function SongAttachEditor({
     const next = cur.includes(url) ? cur.filter((u) => u !== url) : [...cur, url];
     onPlayChange(ytLinks.filter((u) => next.includes(u)));
   };
-  // link fields opened with + and not filled in yet (an empty one goes away)
-  const [ytDrafts, setYtDrafts] = useState(0);
+  // a link field opened with + and not filled in yet (an empty one goes away);
+  // numbered, so the next one opened starts out empty
+  const [ytDraft, setYtDraft] = useState(0);
+  const ytDraftSeq = useRef(0);
   const firstYtRef = useRef<HTMLInputElement>(null);
-  useEffect(() => setYtDrafts(0), [songId]);
+  useEffect(() => setYtDraft(0), [songId]);
+  // What was typed in a link field and not stored yet. A field that is removed
+  // (back, another song) never gets its blur, so it's stored from here then.
+  const ytUnsaved = useRef<(() => void) | null>(null);
+  const storeYtUnsaved = () => {
+    const store = ytUnsaved.current;
+    ytUnsaved.current = null;
+    store?.();
+  };
+  useEffect(() => storeYtUnsaved, [songId]);
+  const typedNewLink = (v: string) => {
+    ytUnsaved.current = v.trim()
+      ? () => {
+          setYtDraft(0);
+          setSongYoutubeAt(songId, youtubeLinks(getSongAttach(songId)).length, v);
+        }
+      : null;
+  };
+  const typedLink = (i: number, url: string, v: string) => {
+    ytUnsaved.current =
+      v.trim() !== url
+        ? () => {
+            // only if that link is still there (it may just have been deleted)
+            if (youtubeLinks(getSongAttach(songId))[i] === url) setSongYoutubeAt(songId, i, v.trim() || null);
+          }
+        : null;
+  };
+  // Storing a new link makes its row taller. Left by pressing something further
+  // down, that must wait for the press to end or it lands on the wrong thing.
+  const storeNewLink = () => afterPress(storeYtUnsaved);
+  // 검색, or going off to YouTube to copy the link, leaves the empty field open
+  const keepYtDraft = useRef(false);
   const addYoutubeField = () => {
+    storeYtUnsaved();
     // no first link yet: the + just leads to the first field
-    if (!youtubeUrl) firstYtRef.current?.focus();
-    else setYtDrafts((n) => n + 1);
+    if (!getSongAttach(songId)?.youtube) firstYtRef.current?.focus();
+    else setYtDraft(++ytDraftSeq.current);
   };
   // ---- drag a link by its grip to reorder ----
   const [ytDrag, setYtDragState] = useState<{ from: number; to: number } | null>(null);
@@ -155,12 +189,7 @@ export default function SongAttachEditor({
     setYtDragState(d);
   };
   const ytListRef = useRef<HTMLDivElement>(null);
-  const ytShown = ytLinks.map((url, i) => ({
-    url,
-    i,
-    // the same link entered twice still needs two keys
-    key: `${songId}|${url}|${ytLinks.slice(0, i).filter((u) => u === url).length}`,
-  }));
+  const ytShown = ytLinks.map((url, i) => ({ url, i }));
   if (ytDrag && ytShown[ytDrag.from]) ytShown.splice(ytDrag.to, 0, ytShown.splice(ytDrag.from, 1)[0]);
   const onYtGripDown = (e: React.PointerEvent, from: number) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -219,9 +248,10 @@ export default function SongAttachEditor({
   const cropSeq = useRef(0);
   useBackDismiss(sheetMenu != null, () => setSheetMenu(null));
 
-  // ---- drag-to-reorder sheets via a grip handle (same proven pattern as the
-  // conti list: pointer-capture on the handle + rect hit-testing). Works for
-  // mouse and touch; tapping the thumbnail still opens it. ----
+  // ---- drag-to-reorder sheets via a grip handle. The grid holds the pointer,
+  // not the grip: reordering moves the tile in the page, which would make the
+  // browser drop the grip's hold and strand the drag halfway. Works for mouse
+  // and touch; tapping the thumbnail still opens it. ----
   const [dragAid, setDragAid] = useState<string | null>(null);
   const [dragOrder, setDragOrder] = useState<string[] | null>(null);
   const dragAidRef = useRef<string | null>(null);
@@ -244,7 +274,7 @@ export default function SongAttachEditor({
     e.preventDefault();
     e.stopPropagation();
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    gridRef.current?.setPointerCapture?.(e.pointerId);
     dragAidRef.current = aid;
     dragOrderRef.current = sheetIds.slice();
     setDragAid(aid);
@@ -262,8 +292,7 @@ export default function SongAttachEditor({
     dragOrderRef.current = order;
     setDragOrder(order);
   };
-  const onGripUp = (e: React.PointerEvent) => {
-    (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
+  const onGripUp = () => {
     const order = dragOrderRef.current;
     dragAidRef.current = null;
     dragOrderRef.current = null;
@@ -495,7 +524,9 @@ export default function SongAttachEditor({
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14M5 12h14" />
             </svg>
           </button>
-          <YoutubeSearch title={songTitle} />
+          <span onPointerDown={() => (keepYtDraft.current = true)}>
+            <YoutubeSearch title={songTitle} />
+          </span>
         </div>
         <div
           ref={ytListRef}
@@ -511,38 +542,37 @@ export default function SongAttachEditor({
                 type="url"
                 inputMode="url"
                 key={songId}
-                onBlur={(e) => {
-                  const v = e.target.value.trim();
-                  if (v) setSongYoutubeAt(songId, 0, v);
-                }}
+                onChange={(e) => typedNewLink(e.target.value)}
+                onBlur={storeNewLink}
                 placeholder="https://youtu.be/..."
                 className={YT_INPUT}
               />
             </div>
           ) : (
-            ytShown.map(({ url, i, key }) => {
+            ytShown.map(({ url, i }) => {
               // each link has a title; several can also be dragged into place
               const many = ytLinks.length > 1;
               const field = (
                 <input
+                  // keyed on the stored link: a link changed by sync must show
+                  // here, or blurring the stale field would write the old one back
+                  key={url}
                   ref={i === 0 ? firstYtRef : undefined}
                   type="url"
                   inputMode="url"
                   defaultValue={url}
-                  onBlur={(e) => {
-                    const v = e.target.value.trim();
-                    if (v !== url) setSongYoutubeAt(songId, i, v || null); // emptied: removed
-                  }}
+                  onChange={(e) => typedLink(i, url, e.target.value)} // emptied: removed
+                  onBlur={storeYtUnsaved}
                   aria-label="유튜브 주소"
                   placeholder="https://youtu.be/..."
                   className={YT_PLAIN}
                 />
               );
               return (
-                // keyed on the stored link: a link changed by sync must show
-                // here, or blurring the stale field would write the old one back
+                // not keyed on the link: changing the address and then pressing
+                // something in the same row must not replace it mid-press
                 <div
-                  key={key}
+                  key={`${songId}|${i}`}
                   data-yt-row={i}
                   className={
                     "flex items-center gap-1.5 rounded-xl bg-slate-50 p-1.5 dark:bg-slate-800/50 " +
@@ -601,22 +631,25 @@ export default function SongAttachEditor({
               );
             })
           )}
-          {Array.from({ length: ytDrafts }, (_, i) => (
-            <div key={`draft${i}`} className="flex items-center gap-1.5">
+          {ytDraft > 0 && (
+            <div key={`draft${ytDraft}`} className="flex items-center gap-1.5">
               <input
                 type="url"
                 inputMode="url"
                 autoFocus
+                onChange={(e) => typedNewLink(e.target.value)}
                 onBlur={(e) => {
-                  const v = e.target.value.trim();
-                  setYtDrafts((n) => Math.max(0, n - 1));
-                  if (v) setSongYoutubeAt(songId, youtubeLinks(getSongAttach(songId)).length, v);
+                  // still the active element: it's the app that was left, not the field
+                  const stay = keepYtDraft.current || document.activeElement === e.target;
+                  keepYtDraft.current = false;
+                  if (e.target.value.trim()) storeNewLink();
+                  else if (!stay) setYtDraft(0);
                 }}
                 placeholder="https://youtu.be/..."
                 className={YT_INPUT}
               />
             </div>
-          ))}
+          )}
           {ytPlay && (
             <p className="text-[11px] text-slate-400 dark:text-slate-500">
               {onPlayChange
@@ -631,7 +664,13 @@ export default function SongAttachEditor({
       <div className={sectionClassName}>
         <h2 className="mb-2 text-sm font-bold text-slate-700 dark:text-slate-200">악보</h2>
         {(orderedIds.length > 0 || saving > 0) && (
-          <div ref={gridRef} className="mb-3 flex flex-wrap gap-3">
+          <div
+            ref={gridRef}
+            onPointerMove={onGripMove}
+            onPointerUp={onGripUp}
+            onPointerCancel={onGripUp}
+            className="mb-3 flex flex-wrap gap-3"
+          >
             {orderedIds.map((aid, idx) => (
               <div key={aid} className="flex flex-col items-center gap-1.5">
               <div
@@ -670,9 +709,6 @@ export default function SongAttachEditor({
                 {orderedIds.length > 1 && (
                   <span
                     onPointerDown={(e) => onGripDown(e, aid)}
-                    onPointerMove={onGripMove}
-                    onPointerUp={onGripUp}
-                    onPointerCancel={onGripUp}
                     title="끌어서 순서 변경"
                     style={{ touchAction: "none" }}
                     className="absolute bottom-0.5 right-0.5 flex cursor-grab items-center justify-center rounded-md bg-slate-900/70 px-1.5 py-0.5 text-white active:cursor-grabbing"
@@ -1400,9 +1436,13 @@ export function SheetLightbox({
   onCloseRef.current = onClose;
   const closedRef = useRef(false);
   const dismissRef = useRef<((popHistory: boolean) => void) | null>(null);
+  // text still being typed when the viewer closes: its field is removed without
+  // a blur, so it has to be stored here
+  const commitRef = useRef<() => void>(() => {});
   const close = () => {
     if (closedRef.current) return;
     closedRef.current = true;
+    commitRef.current();
     onCloseRef.current();
     dismissRef.current?.(true);
   };
@@ -1410,6 +1450,7 @@ export function SheetLightbox({
     dismissRef.current = registerBack(() => {
       if (closedRef.current) return;
       closedRef.current = true;
+      commitRef.current();
       onCloseRef.current();
     });
     return () => dismissRef.current?.(false);
@@ -1458,6 +1499,28 @@ export function SheetLightbox({
     // text edit doesn't reload the image and steal the in-flight tap
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentId]);
+  // Marks another device made on this sheet arrive while it's open: take them
+  // in, or the next edit here would write the older set back over them. Undo
+  // starts over from there for the same reason.
+  const stored = JSON.stringify([texts[currentId] ?? [], draws?.[currentId] ?? []]);
+  useEffect(() => {
+    if (stored === JSON.stringify([annosRef.current, strokesRef.current])) return; // our own edit
+    // a label being moved or changed, or an erase under way, refers to the marks as they were
+    if (dragRef.current || erasingActiveRef.current || editingRef.current?.i != null) return;
+    const [t, d] = JSON.parse(stored) as [SheetText[], SheetStroke[]];
+    if (nudgeTimer.current) clearTimeout(nudgeTimer.current);
+    nudgeTimer.current = null;
+    annosRef.current = t;
+    strokesRef.current = d;
+    setAnnos(t);
+    setStrokes(d);
+    setSel(null);
+    historyRef.current = [{ annos: t, strokes: d }];
+    histIndexRef.current = 0;
+    setCanUndo(false);
+    setCanRedo(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stored]);
   // a sheet removed while open (sync from another device) must not leave the
   // index past the end, stuck on "불러오는 중…"
   useEffect(() => {
@@ -1722,6 +1785,8 @@ export function SheetLightbox({
       pushState(annosRef.current.map((a, i) => (i === ed.i ? { ...a, text } : a)), strokesRef.current);
     }
   };
+
+  commitRef.current = commitEditing;
 
   // ---- freehand drawing (형광펜 / 그리기) ----
   const strokeWidth = () => (tool === "highlight" ? HL_WIDTHS : PEN_WIDTHS)[sizeIdx];
@@ -2381,7 +2446,7 @@ export function SheetLightbox({
                   : "악보 위를 드래그해 그리세요"}
               </p>
             )}
-            <div className="flex items-center justify-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5">
               {tool !== "erase" && (
               <div className="flex items-center gap-1.5">
                 {TEXT_COLORS.map((c) => (
@@ -2406,7 +2471,7 @@ export function SheetLightbox({
                     data-keep-editing
                     onClick={() => applySize(i)}
                     className={
-                      "rounded-md px-2 py-1 text-xs font-semibold " +
+                      "whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold " +
                       (sizeIdx === i ? "bg-white text-slate-900" : "bg-white/15 text-white")
                     }
                   >

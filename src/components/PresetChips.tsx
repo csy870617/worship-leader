@@ -93,10 +93,15 @@ export default function PresetChips({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // the finger that may start a drag; a second one landing meanwhile only taps
+  const pidRef = useRef<number | null>(null);
   const chipPointerDown = (e: React.PointerEvent, text: string, preset: boolean) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     // keep the field's selection/focus: the tap must not blur it
     e.preventDefault();
+    if (!e.isPrimary && pidRef.current != null) return;
+    stopHold();
+    pidRef.current = e.pointerId;
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     startRef.current = { x: e.clientX, y: e.clientY, text, preset };
     if (e.pointerType !== "mouse") {
@@ -104,6 +109,7 @@ export default function PresetChips({
     }
   };
   const chipPointerMove = (e: React.PointerEvent) => {
+    if (e.pointerId !== pidRef.current) return;
     const d = dragRef.current;
     if (d) {
       const next = { ...d, x: e.clientX, y: e.clientY };
@@ -122,8 +128,10 @@ export default function PresetChips({
       startRef.current = null;
     }
   };
-  /** @returns true when the release was a drag (so it must not count as a tap) */
+  /** @returns true when the release was a drag or a swipe (not to count as a tap) */
   const chipPointerUp = (e: React.PointerEvent) => {
+    if (e.pointerId !== pidRef.current) return false;
+    pidRef.current = null;
     try {
       (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
     } catch {
@@ -132,8 +140,9 @@ export default function PresetChips({
     const d = dragRef.current;
     if (!d) {
       stopHold();
+      const swiped = startRef.current == null;
       startRef.current = null;
-      return false;
+      return swiped;
     }
     const landed = formDragDrop(d.text, d.preset, e.clientX, e.clientY);
     if (!landed) formDragCancel();
@@ -212,7 +221,7 @@ export default function PresetChips({
           {PRESET_ROWS.map((row, ri) => (
             // eight to a row, lined up in columns: a wrapping flex row broke
             // into two ragged lines on a phone
-            <div key={ri} className="grid grid-cols-8 items-center gap-1.5">
+            <div key={ri} data-preset-row className="grid grid-cols-8 items-center gap-1.5">
               {/* the typed box opens the first row */}
               {ri === 0 && onInsertText && (
                 <button
