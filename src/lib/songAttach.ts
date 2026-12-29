@@ -17,6 +17,8 @@ export interface SongAttach {
   /** The links checked to go into the conti's YouTube playlist. Unset: just
    *  the first link (see playlistLinks). */
   youtubePlay?: string[];
+  /** What each link is, in the user's words (link → "라이브", "G코드 버전"…). */
+  youtubeNotes?: Record<string, string>;
   sheets?: string[]; // attachment ids (Drive fileId or local id)
   sheetTexts?: Record<string, SheetText[]>; // text annotations per sheet
   sheetDraws?: Record<string, SheetStroke[]>; // pen / highlighter strokes per sheet
@@ -84,6 +86,13 @@ function sanitizeAttach(a: any): SongAttach | null {
   // kept even when empty (nothing checked), but only while there are links
   if (out.youtube && Array.isArray(a.youtubePlay)) {
     out.youtubePlay = a.youtubePlay.filter((x: any) => typeof x === "string" && x);
+  }
+  if (a.youtubeNotes && typeof a.youtubeNotes === "object" && !Array.isArray(a.youtubeNotes)) {
+    const links = youtubeLinks(out);
+    const notes = Object.entries(a.youtubeNotes).filter(
+      (e): e is [string, string] => links.includes(e[0]) && typeof e[1] === "string" && !!e[1].trim()
+    );
+    if (notes.length) out.youtubeNotes = Object.fromEntries(notes);
   }
   if (Array.isArray(a.sheets)) {
     const s = a.sheets.filter((x: any) => typeof x === "string" && x);
@@ -236,8 +245,8 @@ export function setSongMemo(id: string, memo: string) {
 export function copySongTexts(fromId: string, toId: string) {
   const a = store[fromId];
   if (!a) return;
-  const { note, memo, youtube, youtubeMore, youtubePlay } = a;
-  update(toId, (b) => ({ ...b, note, memo, youtube, youtubeMore, youtubePlay }));
+  const { note, memo, youtube, youtubeMore, youtubePlay, youtubeNotes } = a;
+  update(toId, (b) => ({ ...b, note, memo, youtube, youtubeMore, youtubePlay, youtubeNotes }));
 }
 /** Every YouTube link of a song, the first one first. */
 export function youtubeLinks(a?: SongAttach | null): string[] {
@@ -266,11 +275,36 @@ export function setSongYoutubeAt(id: string, index: number, url: string | null) 
     // Down to one link there's nothing to choose: start over from "the first"
     const play =
       links.length > 1 ? a.youtubePlay?.flatMap((u) => (u === old ? (v ? [v] : []) : [u])) : undefined;
+    // its note goes along too (sanitizing drops the notes of links that are gone)
+    const notes = { ...a.youtubeNotes };
+    if (old && v && notes[old]) notes[v] = notes[old];
     const [first, ...more] = links;
-    return { ...a, youtube: first, youtubeMore: more.length ? more : undefined, youtubePlay: play };
+    return {
+      ...a,
+      youtube: first,
+      youtubeMore: more.length ? more : undefined,
+      youtubePlay: play,
+      youtubeNotes: notes,
+    };
   });
   // and every conti that checked it for its own playlist follows along
   if (old && old !== v) renamePlayLink(id, old, v || null);
+}
+/** Move the link at `from` to `to`; playlists play in this order. What was
+ *  checked stays checked — also when that was just "the first link". */
+export function moveSongYoutube(id: string, from: number, to: number) {
+  update(id, (a) => {
+    const links = youtubeLinks(a);
+    if (from === to || !links[from] || !links[to]) return a;
+    const play = playlistLinks(a);
+    links.splice(to, 0, links.splice(from, 1)[0]);
+    const [first, ...more] = links;
+    return { ...a, youtube: first, youtubeMore: more, youtubePlay: play };
+  });
+}
+/** Note what a link is ("" clears it). */
+export function setSongYoutubeNote(id: string, url: string, note: string) {
+  update(id, (a) => ({ ...a, youtubeNotes: { ...a.youtubeNotes, [url]: note } }));
 }
 /** Check / uncheck a link on the song: the choice contis use unless they made their own. */
 export function toggleSongYoutubePlay(id: string, url: string) {

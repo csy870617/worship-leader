@@ -45,6 +45,7 @@ export function mergeAttach(local: Store, remote: Store): Store {
       youtube: la.youtube ?? ra.youtube,
       youtubeMore: la.youtubeMore ?? ra.youtubeMore,
       youtubePlay: la.youtubePlay ?? ra.youtubePlay,
+      youtubeNotes: { ...(ra.youtubeNotes ?? {}), ...(la.youtubeNotes ?? {}) },
       sheetTexts: { ...(ra.sheetTexts ?? {}), ...(la.sheetTexts ?? {}) },
       sheetDraws: { ...(ra.sheetDraws ?? {}), ...(la.sheetDraws ?? {}) },
       sheetKeys: { ...(ra.sheetKeys ?? {}), ...(la.sheetKeys ?? {}) },
@@ -52,6 +53,7 @@ export function mergeAttach(local: Store, remote: Store): Store {
     };
     if (sheets.length) merged.sheets = sheets;
     else delete merged.sheets;
+    if (!Object.keys(merged.youtubeNotes ?? {}).length) delete merged.youtubeNotes;
     if (!Object.keys(merged.sheetTexts ?? {}).length) delete merged.sheetTexts;
     if (!Object.keys(merged.sheetDraws ?? {}).length) delete merged.sheetDraws;
     if (!Object.keys(merged.sheetKeys ?? {}).length) delete merged.sheetKeys;

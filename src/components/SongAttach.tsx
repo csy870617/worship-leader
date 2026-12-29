@@ -13,6 +13,8 @@ import {
   setSongSheetOrigin,
   setSongSheetTexts,
   setSongYoutubeAt,
+  setSongYoutubeNote,
+  moveSongYoutube,
   toggleSongYoutubePlay,
   playlistLinks,
   sheetsForKey,
@@ -57,7 +59,7 @@ function YoutubeSearch({ title }: { title: string }) {
       onClick={() => openExternal(youtubeSearchUrl(title))}
       aria-label="유튜브 검색"
       title="유튜브에서 검색"
-      className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-600 active:bg-red-100 dark:bg-red-500/15 dark:text-red-400"
+      className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-600 active:bg-red-100 dark:bg-red-500/15 dark:text-red-400"
     >
       <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
         <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8ZM9.6 15.6V8.4l6.3 3.6-6.3 3.6Z" />
@@ -136,6 +138,48 @@ export default function SongAttachEditor({
     // no first link yet: the + just leads to the first field
     if (!youtubeUrl) firstYtRef.current?.focus();
     else setYtDrafts((n) => n + 1);
+  };
+  // stays once shown, so clearing a lone link's note doesn't pull the field away
+  const ytNotesShown = useRef(false);
+  if (a?.youtubeNotes) ytNotesShown.current = true;
+  // ---- drag a link by its grip to reorder ----
+  const [ytDrag, setYtDragState] = useState<{ from: number; to: number } | null>(null);
+  const ytDragRef = useRef<typeof ytDrag>(null);
+  const setYtDrag = (d: typeof ytDrag) => {
+    ytDragRef.current = d;
+    setYtDragState(d);
+  };
+  const ytListRef = useRef<HTMLDivElement>(null);
+  const ytShown = ytLinks.map((url, i) => ({
+    url,
+    i,
+    // the same link entered twice still needs two keys
+    key: `${songId}|${url}|${ytLinks.slice(0, i).filter((u) => u === url).length}`,
+  }));
+  if (ytDrag && ytShown[ytDrag.from]) ytShown.splice(ytDrag.to, 0, ytShown.splice(ytDrag.from, 1)[0]);
+  const onYtGripDown = (e: React.PointerEvent, from: number) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    e.preventDefault();
+    // held by the list, not the grip: reordering moves the row in the page,
+    // which would make the browser drop the grip's hold on the pointer
+    ytListRef.current?.setPointerCapture?.(e.pointerId);
+    setYtDrag({ from, to: from });
+  };
+  const onYtGripMove = (e: React.PointerEvent) => {
+    const d = ytDragRef.current;
+    if (!d) return;
+    // its place = how many of the other rows lie above the pointer
+    const to = Array.from(ytListRef.current?.querySelectorAll<HTMLElement>("[data-yt-row]") ?? []).filter((el) => {
+      const r = el.getBoundingClientRect();
+      return Number(el.dataset.ytRow) !== d.from && r.top + r.height / 2 < e.clientY;
+    }).length;
+    if (to !== d.to) setYtDrag({ from: d.from, to });
+  };
+  const onYtGripUp = () => {
+    const d = ytDragRef.current;
+    if (!d) return;
+    setYtDrag(null);
+    moveSongYoutube(songId, d.from, d.to);
   };
   const sheetIds = a?.sheets ?? [];
   const sheetTexts = a?.sheetTexts ?? {};
@@ -448,11 +492,17 @@ export default function SongAttachEditor({
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14M5 12h14" />
             </svg>
           </button>
+          <YoutubeSearch title={songTitle} />
         </div>
-        <div className="space-y-1.5">
+        <div
+          ref={ytListRef}
+          onPointerMove={onYtGripMove}
+          onPointerUp={onYtGripUp}
+          onPointerCancel={onYtGripUp}
+          className="space-y-1.5"
+        >
           {ytLinks.length === 0 ? (
             <div className="flex items-center gap-1.5">
-              <YoutubeSearch title={songTitle} />
               <input
                 ref={firstYtRef}
                 type="url"
@@ -467,21 +517,10 @@ export default function SongAttachEditor({
               />
             </div>
           ) : (
-            ytLinks.map((url, i) => (
-              // re-keyed on the stored link too: a link changed by sync must show
-              // here, or blurring the stale field would write the old one back
-              <div key={`${songId}|${i}|${url}`} className="flex items-center gap-1.5">
-                {ytPlay && (
-                  <input
-                    type="checkbox"
-                    checked={ytPlay.includes(url)}
-                    onChange={() => togglePlay(url)}
-                    aria-label="재생목록에 넣기"
-                    title="재생목록에 넣기"
-                    className="h-4 w-4 shrink-0 accent-red-600"
-                  />
-                )}
-                {i === 0 && <YoutubeSearch title={songTitle} />}
+            ytShown.map(({ url, i, key }) => {
+              // several links: each says what it is and can be dragged into place
+              const many = ytLinks.length > 1;
+              const field = (
                 <input
                   ref={i === 0 ? firstYtRef : undefined}
                   type="url"
@@ -494,21 +533,74 @@ export default function SongAttachEditor({
                   placeholder="https://youtu.be/..."
                   className={YT_INPUT}
                 />
-                <YoutubeOpen url={url} />
-                {i > 0 && (
-                  <button
-                    onClick={() => setSongYoutubeAt(songId, i, null)}
-                    aria-label="이 링크 삭제"
-                    title="이 링크 삭제"
-                    className="shrink-0 rounded-full p-1 text-slate-400 hover:text-rose-500 dark:text-slate-500"
-                  >
-                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-                    </svg>
-                  </button>
-                )}
-              </div>
-            ))
+              );
+              return (
+                // keyed on the stored link: a link changed by sync must show
+                // here, or blurring the stale field would write the old one back
+                <div
+                  key={key}
+                  data-yt-row={i}
+                  className={
+                    "flex items-center gap-1.5 " +
+                    (many ? "rounded-xl bg-slate-50 p-1.5 dark:bg-slate-800/50 " : "") +
+                    (ytDrag?.from === i ? "relative z-10 shadow-lg ring-2 ring-indigo-400" : "")
+                  }
+                >
+                  {many && (
+                    <span
+                      onPointerDown={(e) => onYtGripDown(e, i)}
+                      title="끌어서 순서 변경"
+                      style={{ touchAction: "none" }}
+                      className="flex shrink-0 cursor-grab items-center self-stretch px-1 text-slate-400 active:cursor-grabbing dark:text-slate-500"
+                    >
+                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                        <circle cx="8" cy="6" r="1.6" /><circle cx="16" cy="6" r="1.6" />
+                        <circle cx="8" cy="12" r="1.6" /><circle cx="16" cy="12" r="1.6" />
+                        <circle cx="8" cy="18" r="1.6" /><circle cx="16" cy="18" r="1.6" />
+                      </svg>
+                    </span>
+                  )}
+                  {ytPlay && (
+                    <input
+                      type="checkbox"
+                      checked={ytPlay.includes(url)}
+                      onChange={() => togglePlay(url)}
+                      aria-label="재생목록에 넣기"
+                      title="재생목록에 넣기"
+                      className="h-4 w-4 shrink-0 accent-red-600"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    {(many || ytNotesShown.current) && (
+                      <input
+                        type="text"
+                        value={a?.youtubeNotes?.[url] ?? ""}
+                        onChange={(e) => setSongYoutubeNote(songId, url, e.target.value)}
+                        aria-label="링크 내용"
+                        placeholder="내용 (예: 라이브, 원곡, 반주)"
+                        className="w-full bg-transparent px-1 text-sm font-semibold text-slate-700 outline-none placeholder:font-normal placeholder:text-slate-400 dark:text-slate-200 dark:placeholder:text-slate-500"
+                      />
+                    )}
+                    <div className="flex items-center gap-1.5">
+                      {field}
+                      <YoutubeOpen url={url} />
+                    </div>
+                  </div>
+                  {many && (
+                    <button
+                      onClick={() => setSongYoutubeAt(songId, i, null)}
+                      aria-label="이 링크 삭제"
+                      title="이 링크 삭제"
+                      className="shrink-0 rounded-full p-1 text-slate-400 hover:text-rose-500 dark:text-slate-500"
+                    >
+                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
+              );
+            })
           )}
           {Array.from({ length: ytDrafts }, (_, i) => (
             <div key={`draft${i}`} className="flex items-center gap-1.5">
@@ -529,7 +621,7 @@ export default function SongAttachEditor({
           {ytPlay && (
             <p className="text-[11px] text-slate-400 dark:text-slate-500">
               {onPlayChange
-                ? "체크한 링크가 이 콘티의 유튜브 재생목록에 들어가요"
+                ? "체크한 링크가 위에서부터 차례로 이 콘티의 유튜브 재생목록에 들어가요"
                 : "체크한 링크가 콘티 유튜브 재생목록에 들어가요 (콘티마다 따로 고를 수 있어요)"}
             </p>
           )}
