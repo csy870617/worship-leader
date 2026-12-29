@@ -56,7 +56,13 @@ export default function PresetChips({
 
   // ---- drag a chip into the form, so a box can be dropped between two others
   // (a plain tap still just appends it) ----
-  const [drag, setDrag] = useState<{ text: string; preset: boolean; x: number; y: number } | null>(null);
+  const [drag, setDrag] = useState<{
+    text: string;
+    preset: boolean;
+    x: number;
+    y: number;
+    mouse: boolean;
+  } | null>(null);
   const dragRef = useRef<typeof drag>(null);
   dragRef.current = drag;
   const startRef = useRef<{ x: number; y: number; text: string; preset: boolean } | null>(null);
@@ -67,10 +73,10 @@ export default function PresetChips({
       holdRef.current = null;
     }
   };
-  const beginDrag = (x: number, y: number, text: string, preset: boolean) => {
+  const beginDrag = (x: number, y: number, text: string, preset: boolean, mouse: boolean) => {
     stopHold();
-    setDrag({ text, preset, x, y });
-    dragRef.current = { text, preset, x, y };
+    setDrag({ text, preset, x, y, mouse });
+    dragRef.current = { text, preset, x, y, mouse };
     window.addEventListener("touchmove", noScroll, { passive: false });
     formDragOver(x, y);
   };
@@ -94,7 +100,7 @@ export default function PresetChips({
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     startRef.current = { x: e.clientX, y: e.clientY, text, preset };
     if (e.pointerType !== "mouse") {
-      holdRef.current = setTimeout(() => beginDrag(e.clientX, e.clientY, text, preset), 250);
+      holdRef.current = setTimeout(() => beginDrag(e.clientX, e.clientY, text, preset, false), 250);
     }
   };
   const chipPointerMove = (e: React.PointerEvent) => {
@@ -110,7 +116,7 @@ export default function PresetChips({
     if (!s0) return;
     const moved = Math.hypot(e.clientX - s0.x, e.clientY - s0.y);
     if (e.pointerType === "mouse") {
-      if (moved > 4) beginDrag(e.clientX, e.clientY, s0.text, s0.preset);
+      if (moved > 4) beginDrag(e.clientX, e.clientY, s0.text, s0.preset, true);
     } else if (moved > 10) {
       stopHold(); // a scroll, not a hold
       startRef.current = null;
@@ -129,9 +135,18 @@ export default function PresetChips({
       startRef.current = null;
       return false;
     }
-    if (!formDragDrop(d.text, d.preset, e.clientX, e.clientY)) formDragCancel();
+    const landed = formDragDrop(d.text, d.preset, e.clientX, e.clientY);
+    if (!landed) formDragCancel();
+    // a click whose mouse slipped a few pixels is still a click
+    const s0 = startRef.current;
+    const slipped =
+      !landed &&
+      d.mouse &&
+      e.type === "pointerup" &&
+      s0 != null &&
+      Math.hypot(e.clientX - s0.x, e.clientY - s0.y) <= 10;
     endDrag();
-    return true;
+    return !slipped;
   };
 
   // a selection in the field is an explicit choice, so it wins over the chip
@@ -160,7 +175,7 @@ export default function PresetChips({
       : "bg-white text-slate-500 ring-1 ring-slate-200 active:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700");
 
   return (
-    <div className={className} data-preset-bar>
+    <div className={className} data-preset-bar onDragStart={(e) => e.preventDefault()}>
       <div className={card}>
         {/* what this bar is, and the one switch it has */}
         <div className="mb-2 flex items-center justify-between gap-2">
@@ -313,7 +328,9 @@ export default function PresetChips({
             position: "fixed",
             left: drag.x,
             top: drag.y,
-            transform: "translate(-50%, -140%)",
+            // above a finger, which would cover it; beside a mouse pointer, so
+            // the pointer itself is what aims and the drop line stays in view
+            transform: drag.mouse ? "translate(10px, 12px)" : "translate(-50%, -140%)",
             pointerEvents: "none",
             zIndex: 70,
             ...(drag.preset && presetColor(drag.text)

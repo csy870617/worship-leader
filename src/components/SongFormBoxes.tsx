@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   type FormItem,
   MAX_REPEAT,
@@ -108,7 +108,7 @@ export default function SongFormBoxes({
   typingIdRef.current = typingId;
   // last tap on a box, for pairing two of them into a double tap
   const lastTapRef = useRef<{ id: string; t: number } | null>(null);
-  const [dropAt, setDropAt] = useState<number | null>(null);
+  const [dropAt, setDropAt] = useState<{ at: number; x: number; y: number; h: number } | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [order, setOrder] = useState<FormItem[] | null>(null);
   const dragIdRef = useRef<string | null>(null);
@@ -223,12 +223,12 @@ export default function SongFormBoxes({
       },
     };
     ctl.hover = (x, y) => {
-      const at = dropIndexFromPoint(x, y);
-      setDropAt(at);
-      return at != null;
+      const slot = chipSlot(x, y);
+      setDropAt((was) => (was && slot && was.at === slot.at && was.x === slot.x && was.y === slot.y ? was : slot));
+      return slot != null;
     };
     ctl.drop = (text, preset, x, y) => {
-      const at = dropIndexFromPoint(x, y);
+      const at = chipSlot(x, y)?.at;
       setDropAt(null);
       if (at == null) return false;
       endTypingIfShifted(at);
@@ -295,6 +295,7 @@ export default function SongFormBoxes({
   useEffect(
     () => () => {
       window.removeEventListener("touchmove", preventScroll);
+      window.removeEventListener("pointermove", onWindowMove);
       window.removeEventListener("pointerup", onWindowUp);
       window.removeEventListener("pointercancel", onWindowUp);
       if (lpTimer.current) clearTimeout(lpTimer.current);
@@ -310,48 +311,48 @@ export default function SongFormBoxes({
   );
 
   // ---- drag to reorder ----
-  const indexFromPoint = (x: number, y: number) => {
-    const row = rowRef.current;
-    if (!row) return -1;
-    const boxes = Array.from(row.querySelectorAll<HTMLElement>("[data-boxwrap]"));
-    let best = -1;
-    let bestD = Infinity;
-    boxes.forEach((el, i) => {
-      const r = el.getBoundingClientRect();
-      const dx = x - (r.left + r.width / 2);
-      const dy = y - (r.top + r.height / 2);
-      const d = dx * dx + dy * dy;
-      if (d < bestD) {
-        bestD = d;
-        best = i;
-      }
-    });
-    return best;
-  };
-  /** Index a box dropped at (x, y) would take, or null when that point isn't
-   *  over this field. */
-  const dropIndexFromPoint = (x: number, y: number): number | null => {
+  /** The place in the row that (x, y) points at: how many boxes come before it,
+   *  and where the gap is (relative to the row, for the drop line).
+   *
+   *  Counted by whole lines, then by box centers along the line — not by the
+   *  nearest box, whose answer flips back and forth beside a wide one. `skip` is
+   *  the box being moved: it holds its line open but isn't counted, so moving
+   *  it doesn't change the answer. */
+  const slotFromPoint = (x: number, y: number, skip?: string) => {
     const row = rowRef.current;
     if (!row) return null;
     const rr = row.getBoundingClientRect();
-    const pad = 14; // a little forgiveness around the field
-    if (x < rr.left - pad || x > rr.right + pad || y < rr.top - pad || y > rr.bottom + pad) return null;
-    const boxes = Array.from(row.querySelectorAll<HTMLElement>("[data-boxwrap]"));
-    if (!boxes.length) return 0;
-    let best = 0;
-    let bestD = Infinity;
-    boxes.forEach((el, i) => {
+    const lines: { top: number; bottom: number; boxes: DOMRect[]; before: number }[] = [];
+    let n = 0;
+    row.querySelectorAll<HTMLElement>("[data-boxwrap]").forEach((el) => {
       const r = el.getBoundingClientRect();
-      const dx = x - (r.left + r.width / 2);
-      const dy = y - (r.top + r.height / 2);
-      const d = dx * dx + dy * dy;
-      if (d < bestD) {
-        bestD = d;
-        // right half of a box means "after it"
-        best = dx > 0 ? i + 1 : i;
+      let line = lines[lines.length - 1];
+      if (!line || r.top > line.bottom - 4) {
+        line = { top: r.top, bottom: r.bottom, boxes: [], before: n };
+        lines.push(line);
       }
+      line.bottom = Math.max(line.bottom, r.bottom);
+      if (el.dataset.boxwrap === skip) return;
+      line.boxes.push(r);
+      n++;
     });
-    return best;
+    if (!lines.length) return { at: 0, x: 2, y: 1, h: 24 };
+    const off = (l: (typeof lines)[number]) => Math.max(l.top - y, y - l.bottom, 0);
+    const line = lines.reduce((best, l) => (off(l) < off(best) ? l : best));
+    const k = line.boxes.filter((r) => r.left + r.width / 2 < x).length;
+    const gap = (parseFloat(getComputedStyle(row).columnGap) || 0) / 2;
+    const edge = k > 0 ? line.boxes[k - 1].right + gap : (line.boxes[0]?.left ?? rr.left) - gap;
+    return { at: line.before + k, x: edge - rr.left, y: line.top - rr.top, h: line.bottom - line.top };
+  };
+  /** Where a chip let go at (x, y) would land, or null when that point isn't
+   *  over this field — or near it: letting go a little off the row still counts,
+   *  except on the chip bar, which is where a drag is taken back to cancel it. */
+  const chipSlot = (x: number, y: number) => {
+    const rr = rowRef.current?.getBoundingClientRect();
+    if (!rr) return null;
+    const pad = document.elementFromPoint(x, y)?.closest("[data-preset-bar]") ? 6 : 32;
+    if (x < rr.left - pad || x > rr.right + pad || y < rr.top - pad || y > rr.bottom + pad) return null;
+    return slotFromPoint(x, y);
   };
   const cancelLP = () => {
     lpStart.current = null;
@@ -366,8 +367,16 @@ export default function SongFormBoxes({
   const endDragRef = useRef<() => void>(() => {});
   // the click that follows a mouse drag must not open the box for typing
   const suppressClickRef = useRef(false);
-  const beginDrag = (id: string) => {
+  const beginDrag = (id: string, pointerId: number) => {
     cancelLP();
+    // The row takes the pointer over from the box: reordering moves the box in
+    // the page, which makes the browser drop the box's own hold on the pointer,
+    // and the drag then stopped following as soon as it left the row.
+    try {
+      rowRef.current?.setPointerCapture?.(pointerId);
+    } catch {
+      /* already released */
+    }
     dragIdRef.current = id;
     // a box being typed in — the blank one ＋글자 just added can be picked up
     // too — lets go of the keyboard for the drag (set after dragIdRef, so its
@@ -377,6 +386,7 @@ export default function SongFormBoxes({
     setDragId(id);
     setOrder(itemsRef.current.slice());
     window.addEventListener("touchmove", preventScroll, { passive: false });
+    window.addEventListener("pointermove", onWindowMove);
     window.addEventListener("pointerup", onWindowUp);
     window.addEventListener("pointercancel", onWindowUp);
   };
@@ -384,6 +394,8 @@ export default function SongFormBoxes({
   // endDrag / unmount removed a different function than beginDrag added, so
   // each drag left two window listeners behind
   const onWindowUp = useRef(() => endDragRef.current()).current;
+  const moveDragRef = useRef<(e: PointerEvent) => void>(() => {});
+  const onWindowMove = useRef((e: PointerEvent) => moveDragRef.current(e)).current;
   const endDrag = () => {
     const carried = dragIdRef.current;
     // a blank box whose typing the drag ended is abandoned, as on any blur —
@@ -395,6 +407,7 @@ export default function SongFormBoxes({
     setDragId(null);
     setOrder(null);
     window.removeEventListener("touchmove", preventScroll);
+    window.removeEventListener("pointermove", onWindowMove);
     window.removeEventListener("pointerup", onWindowUp);
     window.removeEventListener("pointercancel", onWindowUp);
     const cur = itemsRef.current;
@@ -413,7 +426,22 @@ export default function SongFormBoxes({
     if (at >= 0 && !next![at].preset && !next![at].text.trim()) focusIdRef.current = `b${at}`;
   };
   endDragRef.current = () => {
-    if (dragIdRef.current) endDrag();
+    if (!dragIdRef.current) return;
+    suppressClickRef.current = true;
+    endDrag();
+  };
+  moveDragRef.current = (e) => {
+    const id = dragIdRef.current;
+    const cur = orderRef.current;
+    if (!id || !cur) return;
+    const to = slotFromPoint(e.clientX, e.clientY, id)?.at;
+    const from = cur.findIndex((i) => i.id === id);
+    if (to == null || from < 0 || to === from) return;
+    const next = cur.slice();
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    orderRef.current = next;
+    setOrder(next);
   };
   const onBoxPointerDown = (e: React.PointerEvent, id: string) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -423,31 +451,19 @@ export default function SongFormBoxes({
     lpStart.current = { x: e.clientX, y: e.clientY, id };
     if (e.pointerType !== "mouse") {
       // touch: hold briefly, so a tap still selects and a swipe still scrolls
-      lpTimer.current = setTimeout(() => beginDrag(id), 250);
+      const { pointerId } = e;
+      lpTimer.current = setTimeout(() => beginDrag(id, pointerId), 250);
     }
   };
   const onBoxPointerMove = (e: React.PointerEvent) => {
     const s = lpStart.current;
-    if (!dragIdRef.current) {
-      if (!s) return;
-      const moved = Math.hypot(e.clientX - s.x, e.clientY - s.y);
-      // mouse: any real movement starts the drag. touch: movement means the
-      // user is scrolling, so give up on the hold
-      if (e.pointerType === "mouse") {
-        if (moved > 4) beginDrag(s.id);
-      } else if (moved > 10) cancelLP();
-      return;
-    }
-    const cur = orderRef.current;
-    if (!cur) return;
-    const from = cur.findIndex((i) => i.id === dragIdRef.current);
-    const to = indexFromPoint(e.clientX, e.clientY);
-    if (from < 0 || to < 0 || to === from) return;
-    const next = cur.slice();
-    const [moved] = next.splice(from, 1);
-    next.splice(to, 0, moved);
-    orderRef.current = next;
-    setOrder(next);
+    if (dragIdRef.current || !s) return; // under way: onWindowMove follows it
+    const moved = Math.hypot(e.clientX - s.x, e.clientY - s.y);
+    // mouse: any real movement starts the drag. touch: movement means the
+    // user is scrolling, so give up on the hold
+    if (e.pointerType === "mouse") {
+      if (moved > 4) beginDrag(s.id, e.pointerId);
+    } else if (moved > 10) cancelLP();
   };
   const onBoxPointerUp = (e: React.PointerEvent, item: FormItem) => {
     try {
@@ -520,9 +536,12 @@ export default function SongFormBoxes({
         }
       }}
       onPointerMove={onBoxPointerMove}
-      className={`flex min-h-[26px] w-full flex-wrap items-center ${
+      // with text on the page selected, the browser would start dragging that
+      // text instead and cancel ours
+      onDragStart={(e) => e.preventDefault()}
+      className={`relative flex min-h-[26px] w-full flex-wrap items-center ${
         size === "lg" ? "gap-x-2.5 gap-y-1.5" : "gap-x-2 gap-y-1"
-      } ${className}`}
+      } ${dragId ? "cursor-grabbing" : ""} ${className}`}
     >
       {shown.length === 0 && (
         <span
@@ -532,15 +551,18 @@ export default function SongFormBoxes({
           {placeholder}
         </span>
       )}
-      {dropAt === 0 && <DropMark />}
-      {shown.map((item, idx) => {
+      {dropAt && <DropMark x={dropAt.x} y={dropAt.y} h={dropAt.h} />}
+      {shown.map((item) => {
         const color = itemColor(item);
         const box = color ? formBoxColors(color) : null;
         const selected = sel === item.id;
-        const node = (
+        // the insertion point itself isn't drawn — the box's own highlight is
+        // enough — but a chip being dragged over the field shows where it would
+        // land (DropMark)
+        return (
           <span
             key={item.id}
-            data-boxwrap
+            data-boxwrap={item.id}
             onPointerDown={(e) => onBoxPointerDown(e, item.id)}
             onPointerMove={onBoxPointerMove}
             onPointerUp={(e) => onBoxPointerUp(e, item)}
@@ -615,25 +637,23 @@ export default function SongFormBoxes({
             )}
           </span>
         );
-        // the insertion point itself isn't drawn — the box's own highlight is
-        // enough — but a chip being dragged over the field still shows where
-        // it would land
-        if (dropAt !== idx + 1) return node;
-        return (
-          <Fragment key={`${item.id}-w`}>
-            {node}
-            <DropMark />
-          </Fragment>
-        );
       })}
     </div>
   );
 
 }
 
-/** Where a dragged chip would land. */
-function DropMark() {
-  return <span aria-hidden className="h-6 w-0.5 shrink-0 rounded-full bg-indigo-500" />;
+/** Where a dragged chip would land. Laid over the gap, taking no room of its
+ *  own: the boxes must not shift about while one is being aimed between them. */
+function DropMark({ x, y, h }: { x: number; y: number; h: number }) {
+  return (
+    <span
+      aria-hidden
+      data-drop-mark
+      style={{ left: x - 1.5, top: y - 1, height: h + 2 }}
+      className="pointer-events-none absolute z-10 w-[3px] rounded-full bg-indigo-500"
+    />
+  );
 }
 
 
