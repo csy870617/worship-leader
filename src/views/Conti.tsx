@@ -1,17 +1,18 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useSongs } from "../lib/catalog";
-import { useConti, type Conti as ContiList, type ContiItem } from "../lib/useConti";
+import { setContiForm, useConti, type Conti as ContiList, type ContiItem } from "../lib/useConti";
 import { useHistory, daysSince } from "../lib/useHistory";
 import { decodeConti, youtubePlaylistUrl, copyText, openYouTube } from "../lib/share";
 import { deleteDriveFile, driveEnabled, prepareSharedFileId, sharedFileLink, takeSharedFileId, uploadSharedFile } from "../lib/drive";
 import { onAuth } from "../lib/firebase";
 import { buildContiPdf, downloadContiFile } from "../lib/contiPdf";
-import { chosenKeys, contiSheets, setSongMemo, setSongNote, playlistLinks, useSongAttach } from "../lib/songAttach";
+import { chosenKeys, contiForm, contiSheets, setSongMemo, setSongNote, playlistLinks, useSongAttach } from "../lib/songAttach";
 import { useBackDismiss } from "../lib/backStack";
 import { KeyBadge } from "../components/Badges";
 import SongAttachEditor from "../components/SongAttach";
 import SongFormBoxes, { insertFormBox } from "../components/SongFormBoxes";
+import FormScopeButton from "../components/FormScopeButton";
 import PresetChips from "../components/PresetChips";
 import { presetInsertText } from "../lib/songForm";
 import ContiView from "../components/ContiView";
@@ -79,6 +80,7 @@ export default function Conti() {
   const [showView, setShowView] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [memoFocused, setMemoFocused] = useState(false);
+  const [formRow, setFormRow] = useState<string | null>(null); // the song whose 송폼 that is
   // text selected in a 송폼 field — the preset bar offers to color it
   const [formSel, setFormSel] = useState("");
   const [reorderContis, setReorderContis] = useState(false);
@@ -916,9 +918,13 @@ export default function Conti() {
                   </div>
                   <div className="mt-0.5 flex items-start gap-2">
                     <SongFormBoxes
-                      value={att?.note ?? ""}
-                      onChange={(v) => setSongNote(r.id, v)}
-                      onFocus={showPresetBar}
+                      value={contiForm(att, r)}
+                      onChange={(v) => (r.form != null ? setContiForm(r.id, v) : setSongNote(r.id, v))}
+                      scope={r.form != null ? activeId : "song"}
+                      onFocus={() => {
+                        setFormRow(r.id);
+                        showPresetBar();
+                      }}
                       onBlur={() => hidePresetBarSoon()}
                       onSelect={setFormSel}
                       className="-mx-1 px-1 py-0.5"
@@ -936,7 +942,13 @@ export default function Conti() {
                       </button>
                     )}
                   </div>
-                  <ContiMemoField value={att?.memo ?? ""} onChange={(v) => setSongMemo(r.id, v)} />
+                  <div className="flex items-start gap-2">
+                    <ContiMemoField value={att?.memo ?? ""} onChange={(v) => setSongMemo(r.id, v)} />
+                    {/* offered while the 송폼 is being edited; stays as a mark once on */}
+                    {(r.form != null || (memoFocused && formRow === r.id)) && (
+                      <FormScopeButton item={r} songForm={att?.note ?? ""} />
+                    )}
+                  </div>
                 </div>
                 <button
                   onClick={() => setConfirmRemove(r.id)}

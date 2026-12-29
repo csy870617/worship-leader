@@ -19,6 +19,9 @@ export interface SheetStroke {
 export interface ContiItem {
   id: string;
   note?: string;
+  /** 송폼 for THIS conti only ("" = none here); unset: the song's own, which
+   *  every conti shares (see contiForm) */
+  form?: string;
   key?: string; // chosen key(s) when the song has several — "F" or "F,G" (see chosenKeys)
   youtube?: string; // custom YouTube URL
   /** the song's YouTube links checked for THIS conti's playlist; unset: the
@@ -50,6 +53,7 @@ function sanitizeItems(arr: unknown): ContiItem[] {
         .map((x: any) => {
           const it: ContiItem = { id: x.id };
           if (x.note) it.note = String(x.note);
+          if (typeof x.form === "string") it.form = x.form; // kept when empty
           if (typeof x.key === "string" && x.key) it.key = x.key;
           if (typeof x.youtube === "string" && x.youtube) it.youtube = x.youtube;
           if (Array.isArray(x.play)) it.play = x.play.filter((u: any) => typeof u === "string" && u);
@@ -142,6 +146,17 @@ const active = (s: State = state) => s.contis.find((c) => c.id === s.activeId) ?
 function mutateActive(fn: (items: ContiItem[]) => ContiItem[]) {
   const a = active();
   commit({ ...state, contis: state.contis.map((c) => (c.id === a.id ? { ...c, items: fn(c.items) } : c)) });
+}
+
+/** Set the active conti's own 송폼 for a song; null goes back to the song's. */
+export function setContiForm(songId: string, form: string | null) {
+  mutateActive((items) =>
+    items.map((i) => {
+      if (i.id !== songId) return i;
+      const { form: _omit, ...rest } = i;
+      return form == null ? rest : { ...rest, form };
+    })
+  );
 }
 
 /** A song's link was edited (`next`) or removed (null): keep every conti's

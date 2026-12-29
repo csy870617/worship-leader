@@ -56,6 +56,10 @@ export function sheetsForKey(a: SongAttach | undefined, key?: string | null): st
   // never hide everything: a key with no sheets of its own falls back to all
   return matching.length ? matching : sheets;
 }
+/** The 송폼 a conti shows for a song: its own if it has one, else the song's. */
+export function contiForm(a: SongAttach | undefined, item: { form?: string }): string {
+  return item.form ?? a?.note ?? "";
+}
 /** The sheets a conti shows for a song: those for its chosen key(s), minus the
  *  ones unchecked in that conti (which may be all of them). */
 export function contiSheets(

@@ -1,7 +1,7 @@
 import type { Song } from "../types";
 import type { ContiItem, SheetStroke, SheetText } from "./useConti";
 import { loadSheet } from "./attachments";
-import { chosenKeys, contiSheets, getSongAttach, playlistLinks } from "./songAttach";
+import { chosenKeys, contiForm, contiSheets, getSongAttach, playlistLinks } from "./songAttach";
 import { NEUTRAL_BOX, formBoxColors, itemColor, parseForm } from "./songForm";
 import { youtubePlaylistUrl } from "./share";
 
@@ -157,7 +157,7 @@ function buildInfoEl(
 
   const keys = item.key ? chosenKeys(item.key).join(" / ") : song.keys.join(" / ");
   const att = getSongAttach(item.id);
-  const note = att?.note;
+  const note = contiForm(att, item);
   const memo = att?.memo;
   const parts: string[] = [];
 
@@ -346,7 +346,7 @@ export async function buildContiPdf(
       }
       // remaining sheets: one per page so they're never shrunk together / cut
       const sheetAtt = getSongAttach(item.id);
-      const note = sheetAtt?.note;
+      const note = contiForm(sheetAtt, item);
       const memo = sheetAtt?.memo;
       for (let k = 1; k < sheets.length; k++) {
         try {

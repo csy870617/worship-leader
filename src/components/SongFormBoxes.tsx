@@ -69,6 +69,7 @@ export default function SongFormBoxes({
   variant = "light",
   size = "sm",
   className = "",
+  scope = "",
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -82,6 +83,9 @@ export default function SongFormBoxes({
   /** "lg" = the roomier song form on the 콘티보기 page */
   size?: "sm" | "lg";
   className?: string;
+  /** which stored form this is showing. When it changes (this conti's own ↔ the
+   *  song's), undo starts over: it must not write one form into the other. */
+  scope?: string;
 }) {
   const [, force] = useState(0);
   useEffect(() => subscribePresetColors(() => force((n) => n + 1)), []);
@@ -139,6 +143,11 @@ export default function SongFormBoxes({
   const undoRef = useRef<string[]>([]);
   const redoRef = useRef<string[]>([]);
   const lastPush = useRef({ at: 0, typing: false });
+  useEffect(() => {
+    undoRef.current = [];
+    redoRef.current = [];
+    lastPush.current = { at: 0, typing: false };
+  }, [scope]);
 
   const commit = (next: FormItem[], typing = false) => {
     const now = Date.now();
@@ -146,7 +155,9 @@ export default function SongFormBoxes({
     if (!coalesce) undoRef.current = [...undoRef.current.slice(-49), valueRef.current];
     lastPush.current = { at: now, typing };
     redoRef.current = [];
-    onChange(serializeForm(next));
+    // through the ref: the chips call this from the render the field was tapped
+    // in, and where the form is stored may have been switched since (scope)
+    onChangeRef.current(serializeForm(next));
   };
 
   useEffect(() => {
@@ -257,7 +268,7 @@ export default function SongFormBoxes({
         if (rowRef.current?.contains(t as Node)) return;
         // the preset bar is this field's own toolbar: tapping it keeps the
         // selection (that's where the color palette and the chips act on it)
-        if (t?.closest?.("[data-preset-bar]")) return;
+        if (t?.closest?.("[data-preset-bar], [data-form-scope]")) return;
         start = { x: e.clientX, y: e.clientY };
       };
       const up = (e: PointerEvent) => {
