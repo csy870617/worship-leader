@@ -7,7 +7,7 @@ import { decodeConti, youtubePlaylistUrl, copyText, openYouTube } from "../lib/s
 import { deleteDriveFile, driveEnabled, prepareSharedFileId, sharedFileLink, takeSharedFileId, uploadSharedFile } from "../lib/drive";
 import { onAuth } from "../lib/firebase";
 import { buildContiPdf, downloadContiFile } from "../lib/contiPdf";
-import { chosenKeys, setSongMemo, setSongNote, sheetsForKey, playlistLinks, useSongAttach } from "../lib/songAttach";
+import { chosenKeys, contiSheets, setSongMemo, setSongNote, playlistLinks, useSongAttach } from "../lib/songAttach";
 import { useBackDismiss } from "../lib/backStack";
 import { KeyBadge } from "../components/Badges";
 import SongAttachEditor from "../components/SongAttach";
@@ -54,7 +54,7 @@ function newestContiIndex(contis: { id: string }[]): number {
 export default function Conti() {
   const navigate = useNavigate();
   const {
-    conti, remove, setKey, setPlay, clear, replace,
+    conti, remove, setKey, setPlay, setHideSheets, clear, replace,
     contis, activeId, active, createConti, renameConti, setContiOrder, deleteConti, setActive,
     contiNote, setContiNote,
   } = useConti();
@@ -816,8 +816,8 @@ export default function Conti() {
           const recentlyUsed = used && daysSince(used) <= 28;
           const att = attach[r.id];
           const youtube = att?.youtube;
-          // count only the sheets that this row's chosen key will actually show
-          const sheetCount = sheetsForKey(att, r.key).length;
+          // count only the sheets this conti will actually show
+          const sheetCount = contiSheets(att, r).length;
           return (
             <li key={r.id}>
               <div
@@ -968,6 +968,11 @@ export default function Conti() {
                     songTitle={r.song.title}
                     play={r.play}
                     onPlayChange={(urls) => setPlay(r.id, urls)}
+                    contiPick={{
+                      key: r.key,
+                      hidden: r.hideSheets ?? [],
+                      onChange: (aids) => setHideSheets(r.id, aids),
+                    }}
                   />
                 </>
               )}

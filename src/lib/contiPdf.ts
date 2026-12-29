@@ -1,7 +1,7 @@
 import type { Song } from "../types";
 import type { ContiItem, SheetStroke, SheetText } from "./useConti";
 import { loadSheet } from "./attachments";
-import { chosenKeys, getSongAttach, playlistLinks, sheetsForKey } from "./songAttach";
+import { chosenKeys, contiSheets, getSongAttach, playlistLinks } from "./songAttach";
 import { NEUTRAL_BOX, formBoxColors, itemColor, parseForm } from "./songForm";
 import { youtubePlaylistUrl } from "./share";
 
@@ -248,8 +248,8 @@ export async function buildContiPdf(
     if (!song) continue;
     const att = getSongAttach(item.id);
     const sheets: SheetImg[] = [];
-    // export only the sheets for the key chosen in the conti (plus shared ones)
-    const sheetIds = sheetsForKey(att, item.key);
+    // export only the sheets this conti shows (its key, and the ones checked)
+    const sheetIds = contiSheets(att, item);
     if (sheetIds.length) {
       const urls = await Promise.all(
         sheetIds.map((aid) => withTimeout(loadSheet(aid), 15000, undefined))

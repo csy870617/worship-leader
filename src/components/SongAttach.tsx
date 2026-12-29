@@ -15,6 +15,7 @@ import {
   setSongYoutubeAt,
   toggleSongYoutubePlay,
   playlistLinks,
+  sheetsForKey,
   youtubeLinks,
   restoreSongSheetOriginal,
   useSongAttach,
@@ -98,6 +99,7 @@ export default function SongAttachEditor({
   keys,
   play,
   onPlayChange,
+  contiPick,
 }: {
   songId: string;
   songTitle: string;
@@ -110,6 +112,9 @@ export default function SongAttachEditor({
    *  how to change them. Without it the boxes set the song's own choice. */
   play?: string[];
   onPlayChange?: (urls: string[]) => void;
+  /** shown inside a conti: the sheets left out of that conti, how to change
+   *  them, and its chosen key (which already picks among tagged sheets) */
+  contiPick?: { key?: string; hidden: string[]; onChange: (hidden: string[]) => void };
 }) {
   const attach = useSongAttach();
   const a = attach[songId];
@@ -134,6 +139,17 @@ export default function SongAttachEditor({
   };
   const sheetIds = a?.sheets ?? [];
   const sheetTexts = a?.sheetTexts ?? {};
+  // in a conti, with two or more sheets each gets a box: checked ones show there
+  const pickable =
+    contiPick && (sheetIds.length > 1 || sheetIds.some((x) => contiPick.hidden.includes(x)))
+      ? sheetsForKey(a, contiPick.key)
+      : null;
+  const inConti = (aid: string) =>
+    !pickable || (pickable.includes(aid) && !contiPick!.hidden.includes(aid));
+  const toggleInConti = (aid: string) => {
+    const { hidden, onChange } = contiPick!;
+    onChange(hidden.includes(aid) ? hidden.filter((x) => x !== aid) : [...hidden, aid]);
+  };
   // a song with several keys can hold a separate sheet per key
   const songKeys = keys ?? getSongById(songId)?.keys ?? [];
   const sheetKeys = a?.sheetKeys ?? {};
@@ -537,7 +553,9 @@ export default function SongAttachEditor({
                     ? "z-10 scale-105 shadow-xl ring-2 ring-indigo-500"
                     : dragAid
                     ? "opacity-70"
-                    : "")
+                    : inConti(aid)
+                    ? ""
+                    : "opacity-40")
                 }
               >
                 <SheetThumb
@@ -578,6 +596,29 @@ export default function SongAttachEditor({
                   </span>
                 )}
               </div>
+              {pickable && (
+                <label
+                  title={
+                    pickable.includes(aid) ? "이 콘티에 보이기" : "이 콘티에서 고른 코드의 악보가 아니에요"
+                  }
+                  className={
+                    "flex items-center gap-1 py-0.5 text-[11px] font-semibold " +
+                    (pickable.includes(aid)
+                      ? "cursor-pointer text-slate-500 dark:text-slate-400"
+                      : "text-slate-300 dark:text-slate-600")
+                  }
+                >
+                  <input
+                    type="checkbox"
+                    checked={inConti(aid)}
+                    disabled={!pickable.includes(aid)}
+                    onChange={() => toggleInConti(aid)}
+                    aria-label={`${idx + 1}번 악보 이 콘티에 보이기`}
+                    className="h-4 w-4 shrink-0 accent-indigo-600"
+                  />
+                  보이기
+                </label>
+              )}
               {/* which key this sheet is for — only for songs with several keys.
                   "공통" (no key) keeps the sheet visible for every key. */}
               {songKeys.length > 1 && (
@@ -627,6 +668,11 @@ export default function SongAttachEditor({
               </div>
             ))}
           </div>
+        )}
+        {pickable && (
+          <p className="mb-2 text-[11px] text-slate-400 dark:text-slate-500">
+            체크한 악보만 이 콘티에 나와요
+          </p>
         )}
         {viewer !== null && (
           <SheetLightbox

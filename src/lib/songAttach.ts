@@ -4,7 +4,7 @@
 // synced to the cloud like the rest of the user's data.
 import { useSyncExternalStore } from "react";
 import type { SheetStroke, SheetText } from "./useConti";
-import { getContiState, renamePlayLink, setContiState } from "./useConti";
+import { getContiState, renameHiddenSheet, renamePlayLink, setContiState } from "./useConti";
 import { sortKeys } from "./keys";
 
 export interface SongAttach {
@@ -53,6 +53,15 @@ export function sheetsForKey(a: SongAttach | undefined, key?: string | null): st
   const matching = sheets.filter((aid) => !tags[aid] || keys.includes(tags[aid]));
   // never hide everything: a key with no sheets of its own falls back to all
   return matching.length ? matching : sheets;
+}
+/** The sheets a conti shows for a song: those for its chosen key(s), minus the
+ *  ones unchecked in that conti (which may be all of them). */
+export function contiSheets(
+  a: SongAttach | undefined,
+  item: { key?: string; hideSheets?: string[] }
+): string[] {
+  const sheets = sheetsForKey(a, item.key);
+  return item.hideSheets ? sheets.filter((aid) => !item.hideSheets!.includes(aid)) : sheets;
 }
 type Store = Record<string, SongAttach>;
 const LS = "wl.songAttach";
@@ -315,6 +324,7 @@ export function removeSongSheet(id: string, aid: string): string | null {
     delete so[aid];
     return { ...a, sheets, sheetTexts: st, sheetDraws: sd, sheetKeys: sk, sheetOrigins: so };
   });
+  renameHiddenSheet(id, aid, null);
   return originAid && !(store[id]?.sheets ?? []).includes(originAid) ? originAid : null;
 }
 /** The untouched upload a sheet was cropped from, if it was kept. */
@@ -376,6 +386,7 @@ export function restoreSongSheetOriginal(id: string, aid: string): string | null
     delete so[aid];
     return { ...a, sheets, sheetTexts: st, sheetDraws: sd, sheetKeys: sk, sheetOrigins: so };
   });
+  renameHiddenSheet(id, aid, origin.aid);
   return origin.aid;
 }
 export function replaceSongSheet(
@@ -445,6 +456,7 @@ export function replaceSongSheet(
     }
     return { ...a, sheets, sheetTexts: st, sheetDraws: sd, sheetKeys: sk, sheetOrigins: so };
   });
+  renameHiddenSheet(id, oldAid, newAid);
 }
 export function setSongSheetTexts(id: string, aid: string, list: SheetText[]) {
   update(id, (a) => {

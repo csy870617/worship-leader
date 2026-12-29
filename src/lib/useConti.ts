@@ -24,6 +24,9 @@ export interface ContiItem {
   /** the song's YouTube links checked for THIS conti's playlist; unset: the
    *  ones checked on the song (see playlistLinks) */
   play?: string[];
+  /** the song's sheets left out of THIS conti (attachment ids). The hidden ones
+   *  are kept, not the shown ones, so a sheet added later simply shows. */
+  hideSheets?: string[];
   sheets?: string[]; // sheet-music attachment ids (stored in IndexedDB)
   sheetTexts?: Record<string, SheetText[]>; // text annotations per sheet (by attachment id)
 }
@@ -50,6 +53,10 @@ function sanitizeItems(arr: unknown): ContiItem[] {
           if (typeof x.key === "string" && x.key) it.key = x.key;
           if (typeof x.youtube === "string" && x.youtube) it.youtube = x.youtube;
           if (Array.isArray(x.play)) it.play = x.play.filter((u: any) => typeof u === "string" && u);
+          if (Array.isArray(x.hideSheets)) {
+            const h = x.hideSheets.filter((v: any) => typeof v === "string" && v);
+            if (h.length) it.hideSheets = h;
+          }
           if (Array.isArray(x.sheets)) {
             const s = x.sheets.filter((v: any) => typeof v === "string" && v);
             if (s.length) it.sheets = s;
@@ -152,6 +159,25 @@ export function renamePlayLink(songId: string, old: string, next: string | null)
   if (changed) commit({ ...state, contis });
 }
 
+/** A song's sheet got a new file (`next`: cropped, or its original restored) or
+ *  was removed (null): keep it hidden in the contis that hid it. */
+export function renameHiddenSheet(songId: string, old: string, next: string | null) {
+  let changed = false;
+  const contis = state.contis.map((c) => ({
+    ...c,
+    items: c.items.map((i) => {
+      if (i.id !== songId || !i.hideSheets?.includes(old)) return i;
+      changed = true;
+      return withHidden(i, i.hideSheets.flatMap((x) => (x === old ? (next ? [next] : []) : [x])));
+    }),
+  }));
+  if (changed) commit({ ...state, contis });
+}
+function withHidden(i: ContiItem, aids: string[]): ContiItem {
+  const { hideSheets: _omit, ...rest } = i;
+  return aids.length ? { ...rest, hideSheets: aids } : rest;
+}
+
 // ---- module-level accessors (cloud sync engine) ----
 export function getContiState(): State {
   return state;
@@ -249,6 +275,12 @@ export function useConti() {
           return urls ? { ...rest, play: urls } : rest;
         })
       ),
+    []
+  );
+  /** which of a song's sheets this conti leaves out */
+  const setHideSheets = useCallback(
+    (id: string, aids: string[]) =>
+      mutateActive((items) => items.map((i) => (i.id === id ? withHidden(i, aids) : i))),
     []
   );
   const addSheet = useCallback(
@@ -359,6 +391,7 @@ export function useConti() {
     setKey,
     setYoutube,
     setPlay,
+    setHideSheets,
     addSheet,
     removeSheet,
     setSheetTexts,
