@@ -49,9 +49,14 @@ const TEXT_SIZES: { label: string; value: number }[] = [
 // stroke widths (fraction of image width) for 아주작게/작게/보통/크게, per tool
 const PEN_WIDTHS = [0.0025, 0.004, 0.008, 0.014];
 const HL_WIDTHS = [0.02, 0.03, 0.05, 0.08];
+const SHEET_BTN =
+  "relative inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-slate-100 px-1 py-2 text-[13px] font-semibold text-slate-600 active:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:active:bg-slate-700";
 type Crop = { x: number; y: number; w: number; h: number };
 const YT_INPUT =
   "min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-700 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200";
+/** the address of one link among several: plain text until it's edited */
+const YT_PLAIN =
+  "block w-full truncate rounded bg-transparent px-1 py-0.5 text-xs text-slate-400 outline-none focus:bg-white focus:text-slate-700 dark:text-slate-500 dark:focus:bg-slate-900 dark:focus:text-slate-200";
 function YoutubeSearch({ title }: { title: string }) {
   // find a video to link: YouTube search for the song's title
   return (
@@ -102,6 +107,7 @@ export default function SongAttachEditor({
   play,
   onPlayChange,
   contiPick,
+  sectionClassName,
 }: {
   songId: string;
   songTitle: string;
@@ -117,6 +123,8 @@ export default function SongAttachEditor({
   /** shown inside a conti: the sheets left out of that conti, how to change
    *  them, and its chosen key (which already picks among tagged sheets) */
   contiPick?: { key?: string; hidden: string[]; onChange: (hidden: string[]) => void };
+  /** set to draw 유튜브 and 악보 each as a block of its own (곡 수정) */
+  sectionClassName?: string;
 }) {
   const attach = useSongAttach();
   const a = attach[songId];
@@ -450,7 +458,7 @@ export default function SongAttachEditor({
       {withMemo && (
         <>
           <div>
-            <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+            <label className="mb-2 block text-sm font-bold text-slate-700 dark:text-slate-200">
               송폼
             </label>
             <textarea
@@ -462,7 +470,7 @@ export default function SongAttachEditor({
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+            <label className="mb-2 block text-sm font-bold text-slate-700 dark:text-slate-200">
               메모
             </label>
             <textarea
@@ -476,19 +484,17 @@ export default function SongAttachEditor({
         </>
       )}
 
-      {/* YouTube links: the first, with search beside it, then any more added with + */}
-      <div>
-        <div className="mb-1 flex items-center gap-1">
-          <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-            유튜브 링크
-          </label>
+      {/* YouTube links: the first, then any more added with + */}
+      <div className={sectionClassName}>
+        <div className="mb-2 flex items-center gap-1.5">
+          <h2 className="text-sm font-bold text-slate-700 dark:text-slate-200">유튜브 링크</h2>
           <button
             onClick={addYoutubeField}
             aria-label="유튜브 링크 추가"
             title="유튜브 링크 추가"
-            className="-my-1 rounded-full p-1 text-slate-400 active:bg-slate-100 dark:text-slate-500 dark:active:bg-slate-800"
+            className="-my-1 rounded-full p-1.5 text-slate-500 active:bg-slate-100 dark:text-slate-400 dark:active:bg-slate-800"
           >
-            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14M5 12h14" />
             </svg>
           </button>
@@ -530,8 +536,9 @@ export default function SongAttachEditor({
                     const v = e.target.value.trim();
                     if (v !== url) setSongYoutubeAt(songId, i, v || null); // emptied: removed
                   }}
+                  aria-label="유튜브 주소"
                   placeholder="https://youtu.be/..."
-                  className={YT_INPUT}
+                  className={many ? YT_PLAIN : YT_INPUT}
                 />
               );
               return (
@@ -570,22 +577,20 @@ export default function SongAttachEditor({
                       className="h-4 w-4 shrink-0 accent-red-600"
                     />
                   )}
-                  <div className="min-w-0 flex-1 space-y-1">
+                  <div className="min-w-0 flex-1">
                     {(many || ytNotesShown.current) && (
                       <input
                         type="text"
                         value={a?.youtubeNotes?.[url] ?? ""}
                         onChange={(e) => setSongYoutubeNote(songId, url, e.target.value)}
                         aria-label="링크 내용"
-                        placeholder="내용 (예: 라이브, 원곡, 반주)"
-                        className="w-full bg-transparent px-1 text-sm font-semibold text-slate-700 outline-none placeholder:font-normal placeholder:text-slate-400 dark:text-slate-200 dark:placeholder:text-slate-500"
+                        placeholder="내용 (예: 라이브)"
+                        className="block w-full bg-transparent px-1 py-0.5 text-sm font-semibold text-slate-700 outline-none placeholder:font-normal placeholder:text-slate-400 dark:text-slate-200 dark:placeholder:text-slate-500"
                       />
                     )}
-                    <div className="flex items-center gap-1.5">
-                      {field}
-                      <YoutubeOpen url={url} />
-                    </div>
+                    {field}
                   </div>
+                  <YoutubeOpen url={url} />
                   {many && (
                     <button
                       onClick={() => setSongYoutubeAt(songId, i, null)}
@@ -621,22 +626,20 @@ export default function SongAttachEditor({
           {ytPlay && (
             <p className="text-[11px] text-slate-400 dark:text-slate-500">
               {onPlayChange
-                ? "체크한 링크가 위에서부터 차례로 이 콘티의 유튜브 재생목록에 들어가요"
-                : "체크한 링크가 콘티 유튜브 재생목록에 들어가요 (콘티마다 따로 고를 수 있어요)"}
+                ? "체크한 링크가 순서대로 이 콘티의 재생목록에 들어가요"
+                : "체크한 링크가 콘티 재생목록에 들어가요"}
             </p>
           )}
         </div>
       </div>
 
       {/* sheet music */}
-      <div>
-        <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-          악보
-        </label>
+      <div className={sectionClassName}>
+        <h2 className="mb-2 text-sm font-bold text-slate-700 dark:text-slate-200">악보</h2>
         {(orderedIds.length > 0 || saving > 0) && (
-          <div ref={gridRef} className="mb-2 flex flex-wrap gap-2">
+          <div ref={gridRef} className="mb-3 flex flex-wrap gap-3">
             {orderedIds.map((aid, idx) => (
-              <div key={aid} className="flex flex-col items-center gap-1">
+              <div key={aid} className="flex flex-col items-center gap-1.5">
               <div
                 data-thumb-aid={aid}
                 className={
@@ -665,7 +668,7 @@ export default function SongAttachEditor({
                   </span>
                 )}
                 {/* bottom-left: the top-right corner belongs to 삭제(×) */}
-                {sheetKeys[aid] && (
+                {sheetKeys[aid] && songKeys.length < 2 && (
                   <span className="pointer-events-none absolute bottom-0.5 left-0.5 rounded-md bg-emerald-600 px-1 text-[10px] font-bold leading-4 text-white shadow">
                     {sheetKeys[aid]}
                   </span>
@@ -714,35 +717,26 @@ export default function SongAttachEditor({
               {/* which key this sheet is for — only for songs with several keys.
                   "공통" (no key) keeps the sheet visible for every key. */}
               {songKeys.length > 1 && (
-                <div className="flex flex-wrap justify-center gap-1">
-                  <button
-                    onClick={() => setSongSheetKey(songId, aid, null)}
-                    title="모든 코드에서 보임"
-                    className={
-                      "rounded px-1.5 py-0.5 text-[10px] font-bold " +
-                      (!sheetKeys[aid]
-                        ? "bg-indigo-600 text-white"
-                        : "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400")
-                    }
-                  >
-                    공통
-                  </button>
-                  {songKeys.map((k) => (
-                    <button
-                      key={k}
-                      onClick={() => setSongSheetKey(songId, aid, k)}
-                      title={`${k} 코드를 고른 콘티에서만 보임`}
-                      className={
-                        "rounded px-1.5 py-0.5 text-[10px] font-bold " +
-                        (sheetKeys[aid] === k
-                          ? "bg-indigo-600 text-white"
-                          : "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400")
-                      }
-                    >
-                      {k}
-                    </button>
+                <select
+                  value={sheetKeys[aid] ?? ""}
+                  onChange={(e) => setSongSheetKey(songId, aid, e.target.value || null)}
+                  aria-label={`${idx + 1}번 악보의 코드`}
+                  title="고른 코드의 콘티에서만 보여요 (공통: 모든 코드)"
+                  className={
+                    "w-20 rounded-md border bg-white px-1 py-1 text-xs font-semibold outline-none focus:border-indigo-400 dark:bg-slate-800 " +
+                    (sheetKeys[aid]
+                      ? "border-indigo-300 text-indigo-600 dark:border-indigo-500/50 dark:text-indigo-300"
+                      : "border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400")
+                  }
+                >
+                  <option value="">공통</option>
+                  {/* a tag whose key was just taken off the song still shows */}
+                  {[...songKeys, ...(sheetKeys[aid] && !songKeys.includes(sheetKeys[aid]) ? [sheetKeys[aid]] : [])].map((k) => (
+                    <option key={k} value={k}>
+                      {k} 코드
+                    </option>
                   ))}
-                </div>
+                </select>
               )}
               </div>
             ))}
@@ -750,7 +744,7 @@ export default function SongAttachEditor({
             {Array.from({ length: saving }, (_, i) => (
               <div
                 key={`saving-${i}`}
-                className="flex h-20 w-16 flex-col items-center justify-center gap-1 rounded-lg bg-slate-50 text-[10px] font-semibold text-slate-400 dark:bg-slate-800 dark:text-slate-500"
+                className="flex h-28 w-20 flex-col items-center justify-center gap-1 rounded-lg bg-slate-50 text-[10px] font-semibold text-slate-400 dark:bg-slate-800 dark:text-slate-500"
               >
                 <svg className="h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden>
                   <circle className="opacity-25" cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" />
@@ -779,13 +773,13 @@ export default function SongAttachEditor({
             suspended={sheetMenu != null || recrop != null}
           />
         )}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="grid grid-cols-3 gap-2">
           {/* a real <label> wrapping the input: tapping anywhere on the label
               natively activates the file input, which is the most reliable way to
               open the picker across Android/iOS (an opacity-0 overlaid input can
               silently swallow the tap on some Android browsers) */}
           {/* stays usable while earlier sheets save in the background */}
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+          <label className={SHEET_BTN + " cursor-pointer"}>
             {busy ? (
               <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden>
                 <circle className="opacity-25" cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" />
@@ -812,7 +806,7 @@ export default function SongAttachEditor({
           {/* paste an image straight from the clipboard (screenshot, copied sheet) */}
           <button
             onClick={pasteFromClipboard}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-600 disabled:opacity-60 dark:bg-slate-800 dark:text-slate-300"
+            className={SHEET_BTN}
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5h6M9 4.5a1.5 1.5 0 0 0-1.5 1.5v.5h9V6A1.5 1.5 0 0 0 15 4.5M7.5 6.5H6.75A1.75 1.75 0 0 0 5 8.25v10A1.75 1.75 0 0 0 6.75 20h10.5A1.75 1.75 0 0 0 19 18.25V8.25a1.75 1.75 0 0 0-1.75-1.75H16.5" />
@@ -823,7 +817,7 @@ export default function SongAttachEditor({
               openExternal so it also works from the installed app. */}
           <button
             onClick={() => openExternal(sheetSearchUrl(songTitle))}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-700 active:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300"
+            className={SHEET_BTN}
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
               <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H3.75A1.5 1.5 0 0 0 2.25 6v12a1.5 1.5 0 0 0 1.5 1.5Zm10.5-11.25h.008v.008h-.008V8.25Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
@@ -1275,7 +1269,7 @@ function SheetThumb({
   };
 
   return (
-    <div className="relative h-20 w-16 overflow-hidden rounded-lg bg-slate-50 dark:bg-slate-800">
+    <div className="relative h-28 w-20 overflow-hidden rounded-lg bg-slate-50 ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700">
       {state === "ready" && url ? (
         <button onClick={onOpen} className="block h-full w-full" title="크게 보기">
           <img src={url} alt="악보" draggable={false} className="h-full w-full object-cover" />

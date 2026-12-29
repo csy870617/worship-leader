@@ -199,15 +199,16 @@ function EditSongForm({
   };
 
   const chip = (active: boolean) =>
-    `rounded-full px-3 py-1.5 text-sm font-medium ${
+    `rounded-lg py-2 text-center text-sm font-semibold ${
       active
         ? "bg-indigo-600 text-white"
         : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
     }`;
 
   return (
-    <div className="px-4 py-5">
-      <div className="mb-4 flex items-center justify-between">
+    <div className="px-4 pb-6">
+      {/* stays in view: the form is longer than a phone's screen */}
+      <div className="sticky top-0 z-10 -mx-4 mb-4 grid grid-cols-3 items-center border-b border-slate-100 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900">
         <button
           onClick={() =>
             existing
@@ -216,12 +217,15 @@ function EditSongForm({
               ? navigate(-1)
               : navigate("/browse", { replace: true })
           }
-          className="text-sm text-slate-500 dark:text-slate-400"
+          className="-ml-2 justify-self-start rounded-lg px-2 py-1.5 text-sm text-slate-500 dark:text-slate-400"
         >
           취소
         </button>
-        <h1 className="text-base font-bold">{editing ? "곡 수정" : "곡 추가"}</h1>
-        <button onClick={save} className="text-sm font-bold text-indigo-600 dark:text-indigo-400">
+        <h1 className="text-center text-base font-bold">{editing ? "곡 수정" : "곡 추가"}</h1>
+        <button
+          onClick={save}
+          className="justify-self-end rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-bold text-white active:bg-indigo-700"
+        >
           저장
         </button>
       </div>
@@ -241,84 +245,98 @@ function EditSongForm({
         </div>
       )}
 
-      <label className="block">
-        <span className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-          제목 *
-        </span>
-        <input
-          autoFocus={!editing && !resumed}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="곡 제목"
-          className="mt-1.5 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-base text-slate-900 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-        />
-      </label>
+      {/* what the song is · what's attached to it (side by side on a computer) */}
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className={`${CARD} space-y-5`}>
+          <label className="block">
+            <Label>제목</Label>
+            <input
+              autoFocus={!editing && !resumed}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="곡 제목"
+              className={`${INPUT} w-full py-2.5 font-semibold`}
+            />
+          </label>
 
-      <Section label="코드">
-        <div className="flex flex-wrap gap-2">
-          {KEY_CHOICES.map((k) => (
-            <button key={k} onClick={() => toggle(keys, k, setKeys)} className={chip(keys.includes(k))}>
-              {k}
+          <div>
+            <Label>코드</Label>
+            <div className="grid grid-cols-8 gap-1.5">
+              {KEY_CHOICES.map((k) => (
+                <button key={k} onClick={() => toggle(keys, k, setKeys)} className={chip(keys.includes(k))}>
+                  {k}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <Label>템포</Label>
+            <div className="grid grid-cols-3 gap-1.5">
+              {data.tempos.map((t) => (
+                <button key={t} onClick={() => toggle(tempos, t, setTempos)} className={chip(tempos.includes(t))}>
+                  {TEMPO_LABEL[t]}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <Label>주제</Label>
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-2">
+              {data.themes.map((t) => (
+                <button key={t} onClick={() => toggle(themes, t, setThemes)} className={chip(themes.includes(t))}>
+                  {t}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <button
+              role="switch"
+              aria-checked={isHymn}
+              onClick={() => setIsHymn((v) => !v)}
+              className="flex w-full items-center justify-between text-left"
+            >
+              <span className={LABEL}>찬송가로 분류</span>
+              <span
+                aria-hidden
+                className={`flex h-6 w-11 items-center rounded-full p-0.5 transition ${
+                  isHymn ? "justify-end bg-indigo-600" : "bg-slate-200 dark:bg-slate-700"
+                }`}
+              >
+                <span className="h-5 w-5 rounded-full bg-white shadow" />
+              </span>
             </button>
-          ))}
+            <label className="flex items-center justify-between">
+              <span className={LABEL}>새찬송가 번호</span>
+              <input
+                value={hymnNo}
+                onChange={(e) => setHymnNo(e.target.value.replace(/[^0-9]/g, ""))}
+                inputMode="numeric"
+                placeholder="예: 305"
+                className={`${INPUT} w-24 py-1.5 text-center`}
+              />
+            </label>
+          </div>
         </div>
-      </Section>
 
-      <Section label="템포">
-        <div className="flex flex-wrap gap-2">
-          {data.tempos.map((t) => (
-            <button key={t} onClick={() => toggle(tempos, t, setTempos)} className={chip(tempos.includes(t))}>
-              {TEMPO_LABEL[t]}
-            </button>
-          ))}
+        <div>
+          <SongAttachEditor
+            songId={songId}
+            songTitle={title.trim() || existing?.title || ""}
+            keys={sortKeys(keys)}
+            className="space-y-4"
+            sectionClassName={CARD}
+          />
+          <p className="mt-2 px-1 text-xs text-slate-400 dark:text-slate-500">
+            {editing
+              ? "유튜브 링크와 악보는 바로 저장돼요. 취소해도 남아요."
+              : "취소하면 유튜브 링크와 악보도 함께 지워져요."}
+          </p>
         </div>
-      </Section>
-
-      <Section label="주제">
-        <div className="flex flex-wrap gap-2">
-          {data.themes.map((t) => (
-            <button key={t} onClick={() => toggle(themes, t, setThemes)} className={chip(themes.includes(t))}>
-              {t}
-            </button>
-          ))}
-        </div>
-      </Section>
-
-      <Section label="유튜브 · 악보">
-        <SongAttachEditor
-          songId={songId}
-          songTitle={title.trim() || existing?.title || ""}
-          keys={sortKeys(keys)}
-          className="space-y-3 rounded-xl border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
-        />
-        <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">
-          {editing
-            ? "유튜브 링크와 악보는 넣거나 고치는 즉시 저장돼요(취소를 눌러도 그대로 남아요)."
-            : "저장을 누르면 곡과 함께 저장되고, 취소하면 함께 지워져요."}
-        </p>
-      </Section>
-
-      <Section label="찬송가">
-        <button
-          onClick={() => setIsHymn((v) => !v)}
-          className={chip(isHymn)}
-        >
-          {isHymn ? "찬송가로 분류됨" : "찬송가 아님"}
-        </button>
-        <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">
-          켜면 둘러보기 <b>분류</b> 탭에서 <b>찬송가</b>로 분류됩니다(끄면 CCM).
-        </p>
-      </Section>
-
-      <Section label="새찬송가 번호 (선택)">
-        <input
-          value={hymnNo}
-          onChange={(e) => setHymnNo(e.target.value.replace(/[^0-9]/g, ""))}
-          inputMode="numeric"
-          placeholder="예: 305"
-          className="w-32 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-base text-slate-900 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-        />
-      </Section>
+      </div>
 
       {editing && existing && userSong && (
         <button
@@ -332,7 +350,7 @@ function EditSongForm({
               else navigate("/browse", { replace: true });
             }
           }}
-          className="mt-8 w-full rounded-lg border border-rose-200 py-2.5 text-sm font-semibold text-rose-500 dark:border-rose-500/30"
+          className="mt-6 w-full rounded-lg border border-rose-200 py-2.5 text-sm font-semibold text-rose-500 dark:border-rose-500/30"
         >
           곡 삭제
         </button>
@@ -346,28 +364,18 @@ function EditSongForm({
               backToSong(existing.id);
             }
           }}
-          className="mt-8 w-full rounded-lg border border-slate-200 py-2.5 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300"
+          className="mt-6 w-full rounded-lg border border-slate-200 py-2.5 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300"
         >
           원래대로 되돌리기
         </button>
       )}
 
-      <p className="mt-6 text-xs leading-relaxed text-slate-400 dark:text-slate-500">
-        {userSong
-          ? "추가한 곡은 이 브라우저에 저장되며 둘러보기·검색·콘티에 함께 나타납니다."
-          : "수정 내용은 내 계정/브라우저에만 저장됩니다(원본은 그대로). 로그인 시 동기화됩니다."}
-      </p>
     </div>
   );
 }
 
-function Section({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="mt-5">
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-        {label}
-      </p>
-      {children}
-    </div>
-  );
-}
+const CARD = "rounded-2xl border border-slate-200 p-4 dark:border-slate-800";
+const LABEL = "text-sm font-bold text-slate-700 dark:text-slate-200";
+const INPUT =
+  "rounded-lg border border-slate-200 bg-white px-3 text-base text-slate-900 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100";
+const Label = ({ children }: { children: string }) => <span className={`mb-2 block ${LABEL}`}>{children}</span>;
