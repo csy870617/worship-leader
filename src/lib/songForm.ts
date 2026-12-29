@@ -20,8 +20,9 @@ export const ALL_PRESETS = [...PRESET_ROWS.flat(), ...RETIRED_PRESETS];
 /** A preset chip drops in as its own box, labeled exactly like the chip. */
 export const presetInsertText = (p: string) => p;
 
-// verse family = blue, chorus family = red, bridge = green, and the structural
-// markers (intro/interlude/tag/ending) a neutral slate — every preset gets a
+// verse family = blue, chorus family = red, bridge (with tag and the short
+// interludes) = green, and the other structural
+// markers (intro/long interlude/ending) a neutral slate — every preset gets a
 // box so the form reads as one row of boxes
 const BLUE = "#2563eb";
 const RED = "#dc2626";
@@ -32,12 +33,12 @@ export const DEFAULT_PRESET_COLORS: Record<string, string> = {
   PC: RED, C: RED, C1: RED, C2: RED, C3: RED,
   C4: RED,
   B: GREEN,
-  // structural markers all share one calm tone
+  // the other structural markers share one calm tone
   Int4: SLATE, Int8: SLATE,
-  Itl2: SLATE, Itl4: SLATE, Itl8: SLATE,
+  Itl8: SLATE,
   Out4: SLATE, Out8: SLATE, Rit: SLATE, Next: SLATE, Pray: SLATE,
-  // the tag shares the bridge's color
-  Tag: GREEN,
+  // the tag and the short interludes share the bridge's color
+  Tag: GREEN, Itl2: GREEN, Itl4: GREEN,
   // retired chips (see RETIRED_PRESETS) keep their look
   Int2: SLATE, Out: SLATE,
 };
