@@ -147,9 +147,6 @@ export default function SongAttachEditor({
     if (!youtubeUrl) firstYtRef.current?.focus();
     else setYtDrafts((n) => n + 1);
   };
-  // stays once shown, so clearing a lone link's note doesn't pull the field away
-  const ytNotesShown = useRef(false);
-  if (a?.youtubeNotes) ytNotesShown.current = true;
   // ---- drag a link by its grip to reorder ----
   const [ytDrag, setYtDragState] = useState<{ from: number; to: number } | null>(null);
   const ytDragRef = useRef<typeof ytDrag>(null);
@@ -524,7 +521,7 @@ export default function SongAttachEditor({
             </div>
           ) : (
             ytShown.map(({ url, i, key }) => {
-              // several links: each says what it is and can be dragged into place
+              // each link has a title; several can also be dragged into place
               const many = ytLinks.length > 1;
               const field = (
                 <input
@@ -538,7 +535,7 @@ export default function SongAttachEditor({
                   }}
                   aria-label="유튜브 주소"
                   placeholder="https://youtu.be/..."
-                  className={many ? YT_PLAIN : YT_INPUT}
+                  className={YT_PLAIN}
                 />
               );
               return (
@@ -548,8 +545,7 @@ export default function SongAttachEditor({
                   key={key}
                   data-yt-row={i}
                   className={
-                    "flex items-center gap-1.5 " +
-                    (many ? "rounded-xl bg-slate-50 p-1.5 dark:bg-slate-800/50 " : "") +
+                    "flex items-center gap-1.5 rounded-xl bg-slate-50 p-1.5 dark:bg-slate-800/50 " +
                     (ytDrag?.from === i ? "relative z-10 shadow-lg ring-2 ring-indigo-400" : "")
                   }
                 >
@@ -578,16 +574,14 @@ export default function SongAttachEditor({
                     />
                   )}
                   <div className="min-w-0 flex-1">
-                    {(many || ytNotesShown.current) && (
-                      <input
-                        type="text"
-                        value={a?.youtubeNotes?.[url] ?? ""}
-                        onChange={(e) => setSongYoutubeNote(songId, url, e.target.value)}
-                        aria-label="링크 내용"
-                        placeholder="내용 (예: 라이브)"
-                        className="block w-full bg-transparent px-1 py-0.5 text-sm font-semibold text-slate-700 outline-none placeholder:font-normal placeholder:text-slate-400 dark:text-slate-200 dark:placeholder:text-slate-500"
-                      />
-                    )}
+                    <input
+                      type="text"
+                      value={a?.youtubeNotes?.[url] ?? ""}
+                      onChange={(e) => setSongYoutubeNote(songId, url, e.target.value)}
+                      aria-label="링크 제목"
+                      placeholder="제목 (예: 라이브)"
+                      className="block w-full bg-transparent px-1 py-0.5 text-sm font-semibold text-slate-700 outline-none placeholder:font-normal placeholder:text-slate-400 dark:text-slate-200 dark:placeholder:text-slate-500"
+                    />
                     {field}
                   </div>
                   <YoutubeOpen url={url} />
