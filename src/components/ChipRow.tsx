@@ -30,7 +30,7 @@ export default function ChipRow({ options, active, onToggle, onClear, allLabel =
   }, []);
 
   return (
-    <div ref={ref} className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-3">
+    <div ref={ref} className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-3 pt-1">
       <Chip label={allLabel} selected={active.length === 0} onClick={onClear} />
       {options.map((o) => (
         <Chip
@@ -56,7 +56,7 @@ function Chip({
   return (
     <button
       onClick={onClick}
-      className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition ${
+      className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition ${
         selected
           ? "bg-indigo-600 text-white"
           : "bg-slate-100 text-slate-600 active:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:active:bg-slate-700"

@@ -197,7 +197,7 @@ function EditSongForm({
   };
 
   const chip = (active: boolean) =>
-    `rounded-lg py-2 text-center text-sm font-semibold ${
+    `rounded-xl py-2 text-center text-sm font-semibold ${
       active
         ? "bg-indigo-600 text-white"
         : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
@@ -206,7 +206,7 @@ function EditSongForm({
   return (
     <div className="px-4 pb-6">
       {/* stays in view: the form is longer than a phone's screen */}
-      <div className="sticky top-0 z-10 -mx-4 mb-4 grid grid-cols-3 items-center border-b border-slate-100 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900">
+      <div className="sticky top-0 z-10 -mx-4 mb-4 grid grid-cols-3 items-center bg-white px-4 py-2.5 dark:bg-slate-900">
         <button
           onClick={() =>
             existing
@@ -222,7 +222,7 @@ function EditSongForm({
         <h1 className="text-center text-base font-bold">{editing ? "곡 수정" : "곡 추가"}</h1>
         <button
           onClick={save}
-          className="justify-self-end rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-bold text-white active:bg-indigo-700"
+          className="justify-self-end rounded-full bg-indigo-600 px-4 py-1.5 text-sm font-bold text-white active:bg-indigo-700"
         >
           저장
         </button>
@@ -244,7 +244,7 @@ function EditSongForm({
       )}
 
       {/* what the song is · what's attached to it (side by side on a computer) */}
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-8 lg:grid-cols-2 lg:gap-4">
         <div className={`${CARD} space-y-5`}>
           <label className="block">
             <Label>제목</Label>
@@ -372,8 +372,8 @@ function EditSongForm({
   );
 }
 
-const CARD = "rounded-2xl border border-slate-200 p-4 dark:border-slate-800";
+const CARD = "lg:rounded-2xl lg:border lg:border-slate-100 lg:p-5 lg:dark:border-slate-800";
 const LABEL = "text-sm font-bold text-slate-700 dark:text-slate-200";
 const INPUT =
-  "rounded-lg border border-slate-200 bg-white px-3 text-base text-slate-900 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100";
+  "rounded-xl border border-transparent bg-slate-100 px-3.5 text-base text-slate-900 outline-none focus:border-indigo-400 focus:bg-white dark:focus:bg-slate-900 dark:bg-slate-800 dark:text-slate-100";
 const Label = ({ children }: { children: string }) => <span className={`mb-2 block ${LABEL}`}>{children}</span>;

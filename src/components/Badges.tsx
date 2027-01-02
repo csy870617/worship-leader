@@ -2,16 +2,17 @@ import type { Song, Tempo } from "../types";
 import { TEMPO_LABEL } from "../types";
 import { daysSince } from "../lib/useHistory";
 
-const TEMPO_STYLE: Record<Tempo, string> = {
-  FAST: "bg-rose-100 text-rose-700",
-  SLOW: "bg-sky-100 text-sky-700",
-  MEDIUM: "bg-amber-100 text-amber-700",
-  HYMN: "bg-emerald-100 text-emerald-700",
+// tempo is a small colored dot + plain text, so a long list stays calm
+const TEMPO_DOT: Record<Tempo, string> = {
+  FAST: "bg-rose-400",
+  SLOW: "bg-sky-400",
+  MEDIUM: "bg-amber-400",
+  HYMN: "bg-emerald-400",
 };
 
 export function KeyBadge({ k }: { k: string }) {
   return (
-    <span className="inline-flex min-w-[1.6rem] items-center justify-center rounded-md bg-indigo-600 px-1.5 py-0.5 text-xs font-bold text-white">
+    <span className="inline-flex min-w-[1.6rem] items-center justify-center rounded-md bg-indigo-50 px-1.5 py-0.5 text-xs font-bold text-indigo-600 dark:bg-indigo-400/15 dark:text-indigo-300">
       {k}
     </span>
   );
@@ -19,7 +20,8 @@ export function KeyBadge({ k }: { k: string }) {
 
 export function TempoBadge({ t }: { t: Tempo }) {
   return (
-    <span className={`rounded-md px-1.5 py-0.5 text-xs font-semibold ${TEMPO_STYLE[t]}`}>
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
+      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${TEMPO_DOT[t]}`} aria-hidden />
       {TEMPO_LABEL[t]}
     </span>
   );
