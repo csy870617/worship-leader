@@ -131,9 +131,10 @@ export default function App() {
           {/* Mobile header */}
           {!hideMobileChrome && (
             <header className="sticky top-0 z-20 flex h-14 items-center justify-between bg-white px-4 dark:bg-slate-900 md:hidden">
-              <h1 className="flex items-baseline gap-2 text-lg font-bold tracking-tight">
+              <h1 className="flex items-baseline gap-2 whitespace-nowrap text-[15px] font-bold tracking-tight min-[360px]:text-lg">
                 Worship Leader
-                <span className="text-xs font-normal tracking-normal text-slate-400 dark:text-slate-500">{songs.length}곡</span>
+                {/* no room for the count next to the login button on narrow phones */}
+                <span className="hidden text-xs font-normal tracking-normal text-slate-400 dark:text-slate-500 min-[390px]:inline">{songs.length}곡</span>
               </h1>
               <div className="-mr-1.5 flex items-center gap-1">
                 {controls}
