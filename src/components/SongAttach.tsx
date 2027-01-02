@@ -51,10 +51,10 @@ const TEXT_SIZES: { label: string; value: number }[] = [
 const PEN_WIDTHS = [0.0025, 0.004, 0.008, 0.014];
 const HL_WIDTHS = [0.02, 0.03, 0.05, 0.08];
 const SHEET_BTN =
-  "relative inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-slate-100 px-1 py-2 text-[13px] font-semibold text-slate-600 active:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:active:bg-slate-700";
+  "relative inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-slate-100 px-1 py-2.5 text-[13px] font-semibold text-slate-600 active:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:active:bg-slate-700";
 type Crop = { x: number; y: number; w: number; h: number };
 const YT_INPUT =
-  "min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-700 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200";
+  "min-w-0 flex-1 rounded-xl border border-transparent bg-slate-100 px-3.5 py-2.5 text-sm text-slate-700 outline-none focus:border-indigo-400 focus:bg-white dark:bg-slate-800 dark:text-slate-200 dark:focus:bg-slate-900";
 /** the address of one link among several: plain text until it's edited */
 const YT_PLAIN =
   "block w-full truncate rounded bg-transparent px-1 py-0.5 text-xs text-slate-400 outline-none focus:bg-white focus:text-slate-700 dark:text-slate-500 dark:focus:bg-slate-900 dark:focus:text-slate-200";
@@ -65,7 +65,7 @@ function YoutubeSearch({ title }: { title: string }) {
       onClick={() => openExternal(youtubeSearchUrl(title))}
       aria-label="유튜브 검색"
       title="유튜브에서 검색"
-      className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-600 active:bg-red-100 dark:bg-red-500/15 dark:text-red-400"
+      className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 active:bg-slate-100 dark:text-slate-400 dark:active:bg-slate-800 [&>svg]:text-red-500"
     >
       <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
         <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8ZM9.6 15.6V8.4l6.3 3.6-6.3 3.6Z" />
@@ -103,7 +103,7 @@ export default function SongAttachEditor({
   songId,
   songTitle,
   withMemo = false,
-  className = "mt-1 ml-7 space-y-3 rounded-xl border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900",
+  className = "ml-8 mt-1 space-y-5 pb-5 pl-1",
   keys,
   play,
   onPlayChange,
@@ -492,7 +492,7 @@ export default function SongAttachEditor({
               onChange={(e) => setSongNote(songId, e.target.value)}
               rows={2}
               placeholder="송폼 입력"
-              className="w-full resize-y rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-700 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="w-full resize-y rounded-xl border border-transparent bg-slate-100 px-3.5 py-2.5 text-sm text-slate-700 outline-none focus:border-indigo-400 focus:bg-white dark:bg-slate-800 dark:focus:bg-slate-900 dark:text-slate-200"
             />
           </div>
           <div>
@@ -504,7 +504,7 @@ export default function SongAttachEditor({
               onChange={(e) => setSongMemo(songId, e.target.value)}
               rows={2}
               placeholder="메모 추가"
-              className="w-full resize-y rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-700 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="w-full resize-y rounded-xl border border-transparent bg-slate-100 px-3.5 py-2.5 text-sm text-slate-700 outline-none focus:border-indigo-400 focus:bg-white dark:bg-slate-800 dark:focus:bg-slate-900 dark:text-slate-200"
             />
           </div>
         </>

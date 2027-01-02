@@ -123,21 +123,24 @@ export default function FilteredSongList({
   );
   sel.theme.forEach((v) => pills.push({ axis: "theme", value: v, label: v }));
 
+  // the current tab's own filters already show as its lit chips
+  const otherPills = pills.filter((f) => f.axis !== axis);
+
   return (
     <div>
-      <div className="sticky top-14 md:top-0 z-10 space-y-2 border-b border-slate-100 bg-white/95 px-4 pt-3 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+      <div className="sticky top-14 md:top-0 z-10 space-y-3 bg-white/95 px-4 pt-1 backdrop-blur md:pt-4 dark:bg-slate-900/95">
         {/* narrow phones: search wraps to its own line instead of sliding under the sort menu */}
-        <div className="flex flex-wrap items-center gap-2 min-[480px]:flex-nowrap">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 min-[480px]:flex-nowrap">
           {/* axis selector (which chip row to show) */}
-          <div className="flex shrink-0 rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
+          <div className="flex shrink-0 gap-4">
             {AXES.map((a) => (
               <button
                 key={a.value}
                 onClick={() => setAxis(a.value)}
-                className={`rounded-md px-3 py-1 text-sm font-semibold transition ${
+                className={`border-b-2 px-0.5 pb-1.5 pt-1 text-[15px] font-semibold transition ${
                   axis === a.value
-                    ? "bg-white text-indigo-600 shadow-sm dark:bg-slate-700 dark:text-indigo-300"
-                    : "text-slate-500 dark:text-slate-400"
+                    ? "border-indigo-600 text-slate-900 dark:border-indigo-400 dark:text-slate-50"
+                    : "border-transparent text-slate-400 dark:text-slate-500"
                 }`}
               >
                 {a.label}
@@ -145,8 +148,8 @@ export default function FilteredSongList({
             ))}
           </div>
           {/* quick title search */}
-          <div className="relative order-last min-w-0 flex-1 basis-full min-[480px]:order-none min-[480px]:basis-auto">
-            <svg className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
+          <div className="relative -order-1 min-w-0 flex-1 basis-full min-[480px]:order-none min-[480px]:basis-auto">
+            <svg className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
               <path fillRule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 3.4 9.82l3.64 3.64a.75.75 0 1 0 1.06-1.06l-3.64-3.64A5.5 5.5 0 0 0 9 3.5ZM5 9a4 4 0 1 1 8 0 4 4 0 0 1-8 0Z" clipRule="evenodd" />
             </svg>
             <input
@@ -154,10 +157,10 @@ export default function FilteredSongList({
               onChange={(e) => setQ(e.target.value)}
               inputMode="search"
               placeholder="찬양 검색"
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1 pl-8 pr-7 text-sm text-slate-900 outline-none focus:border-indigo-400 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="w-full rounded-full border border-transparent bg-slate-100 py-2 pl-9 pr-8 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white dark:bg-slate-800 dark:text-slate-100 dark:focus:bg-slate-900"
             />
             {q && (
-              <button onClick={() => setQ("")} aria-label="지우기" className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-slate-400 active:bg-slate-100 dark:active:bg-slate-700">
+              <button onClick={() => setQ("")} aria-label="지우기" className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-slate-400 active:bg-slate-100 dark:active:bg-slate-700">
                 <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" /></svg>
               </button>
             )}
@@ -167,7 +170,7 @@ export default function FilteredSongList({
             value={sort}
             onChange={(e) => setSort(e.target.value as typeof sort)}
             aria-label="정렬"
-            className="ml-auto shrink-0 rounded-lg border border-slate-200 bg-white px-2 py-1 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+            className="ml-auto shrink-0 rounded-lg bg-white py-1 text-right text-[13px] text-slate-500 outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 dark:bg-slate-900 dark:text-slate-400"
           >
             <option value="key">코드순</option>
             <option value="title">가나다순</option>
@@ -182,13 +185,13 @@ export default function FilteredSongList({
           onClear={() => clearAxis(axis)}
         />
 
-        {pills.length > 0 && (
+        {otherPills.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 pb-2">
-            {pills.map((f) => (
+            {otherPills.map((f) => (
               <button
                 key={`${f.axis}:${f.value}`}
                 onClick={() => toggleVal(f.axis, f.value)}
-                className="inline-flex items-center gap-1 rounded-full bg-indigo-600 py-0.5 pl-2.5 pr-1.5 text-xs font-semibold text-white"
+                className="inline-flex items-center gap-1 rounded-full bg-indigo-50 py-1 pl-2.5 pr-2 text-xs font-semibold text-indigo-600 dark:bg-indigo-400/15 dark:text-indigo-300"
               >
                 {f.label}
                 <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} aria-hidden>
@@ -205,7 +208,7 @@ export default function FilteredSongList({
         )}
       </div>
 
-      <div className="px-4 py-2 text-xs text-slate-400 dark:text-slate-500">
+      <div className="px-4 pb-1 pt-1 text-xs text-slate-400 dark:text-slate-500">
         {[countLabel, q.trim() && `"${q.trim()}"`, ...pills.map((f) => f.label)].filter(Boolean).join(" · ")} ·{" "}
         {filtered.length}곡
       </div>

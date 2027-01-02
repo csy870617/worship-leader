@@ -700,12 +700,12 @@ export default function Conti() {
         />
       )}
       {/* setlist picker + manage */}
-      <div className="sticky top-14 md:top-0 z-10 flex items-center gap-2 border-b border-slate-100 bg-white/95 px-4 py-2.5 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+      <div className="sticky top-14 md:top-0 z-10 flex items-center gap-2 bg-white/95 px-4 pb-2 pt-1 backdrop-blur md:pt-4 dark:bg-slate-900/95">
         <select
           value={activeId}
           onChange={(e) => setActive(e.target.value)}
           aria-label="콘티 선택"
-          className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          className="min-w-0 flex-1 rounded-xl border border-transparent bg-slate-100 px-3 py-2.5 text-[15px] font-semibold text-slate-800 outline-none focus-visible:border-indigo-400 dark:bg-slate-800 dark:text-slate-100"
         >
           {contis.map((c) => (
             <option key={c.id} value={c.id}>
@@ -722,7 +722,7 @@ export default function Conti() {
             }
           }}
           aria-label="새 콘티"
-          className="inline-flex shrink-0 items-center justify-center rounded-lg bg-indigo-600 p-2 text-white active:bg-indigo-700"
+          className="inline-flex shrink-0 items-center justify-center rounded-xl bg-indigo-50 p-2.5 text-indigo-600 active:bg-indigo-100 dark:bg-indigo-400/15 dark:text-indigo-300 dark:active:bg-indigo-400/25"
         >
           <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -815,7 +815,7 @@ export default function Conti() {
       )}
 
       {/* ordered list */}
-      <ol ref={listRef} className="space-y-1.5 px-3 pt-3">
+      <ol ref={listRef} className="divide-y divide-slate-100 px-4 dark:divide-slate-800">
         {rows.map((r, i) => {
           const used = lastUsed(r.id);
           const recentlyUsed = used && daysSince(used) <= 28;
@@ -837,8 +837,8 @@ export default function Conti() {
                   setConfirmRemove(r.id);
                 }}
                 className={
-                  "flex select-none items-center gap-2 rounded-xl bg-slate-50 px-2 py-2 dark:bg-slate-800/50 " +
-                  (dragId === r.id ? "opacity-70 ring-2 ring-indigo-400 shadow-lg" : "")
+                  "flex select-none items-center gap-2.5 bg-white py-3.5 dark:bg-slate-900 " +
+                  (dragId === r.id ? "rounded-xl opacity-80 ring-2 ring-indigo-400 shadow-lg" : "")
                 }
               >
                 <span
@@ -849,13 +849,13 @@ export default function Conti() {
                   onPointerCancel={onHandleUp}
                   onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}
                   style={{ touchAction: "none" }}
-                  className="-my-2 flex w-8 shrink-0 cursor-grab touch-none flex-col items-center justify-center self-stretch text-slate-300 active:cursor-grabbing dark:text-slate-600"
+                  className="-my-3.5 -ml-1.5 flex w-8 shrink-0 cursor-grab touch-none flex-col items-center justify-center self-stretch text-slate-300 active:cursor-grabbing dark:text-slate-600"
                   title="끌어서 순서 변경"
                 >
                   <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
                     <circle cx="8" cy="6" r="1.5" /><circle cx="16" cy="6" r="1.5" /><circle cx="8" cy="12" r="1.5" /><circle cx="16" cy="12" r="1.5" /><circle cx="8" cy="18" r="1.5" /><circle cx="16" cy="18" r="1.5" />
                   </svg>
-                  <span className="mt-0.5 text-[11px] font-bold leading-none">{i + 1}</span>
+                  <span className="order-first mb-1 text-sm font-bold leading-none text-slate-500 dark:text-slate-400">{i + 1}</span>
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
@@ -864,7 +864,7 @@ export default function Conti() {
                       aria-expanded={open.has(r.id)}
                       className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
                     >
-                      <span className="min-w-0 flex-1 truncate font-medium text-slate-800 dark:text-slate-100">
+                      <span className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-tight text-slate-900 dark:text-slate-50">
                         {r.song.title}
                       </span>
                       {!open.has(r.id) && (youtube || sheetCount > 0) && (
@@ -908,8 +908,8 @@ export default function Conti() {
                                 (on
                                   ? "bg-indigo-600 text-white"
                                   : r.key
-                                  ? "bg-slate-200 text-slate-400 dark:bg-slate-700 dark:text-slate-500"
-                                  : "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300")
+                                  ? "bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
+                                  : "bg-indigo-50 text-indigo-600 dark:bg-indigo-400/15 dark:text-indigo-300")
                               }
                             >
                               {k}
@@ -957,7 +957,7 @@ export default function Conti() {
                   onClick={() => setConfirmRemove(r.id)}
                   aria-label="콘티에서 삭제"
                   title="콘티에서 삭제"
-                  className="-my-2 flex w-8 shrink-0 items-center justify-center self-stretch rounded-r-xl text-slate-300 active:bg-rose-50 active:text-rose-500 dark:text-slate-600 dark:active:bg-rose-500/10"
+                  className="-my-3.5 -mr-2 flex w-8 shrink-0 items-center justify-center self-stretch text-slate-300 active:bg-rose-50 active:text-rose-500 dark:text-slate-600 dark:active:bg-rose-500/10"
                 >
                   <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} aria-hidden>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
@@ -1017,7 +1017,7 @@ export default function Conti() {
         <div className="mt-6 px-4">
           <label
             htmlFor="conti-meditation-note"
-            className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500"
+            className="mb-1.5 flex items-center gap-1.5 text-[13px] font-semibold text-slate-700 dark:text-slate-200"
           >
             <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.5C10.5 5 8.5 4.5 5.5 4.5v13c3 0 5 .5 6.5 2 1.5-1.5 3.5-2 6.5-2v-13c-3 0-5 .5-6.5 2Zm0 0V19" />
@@ -1032,7 +1032,7 @@ export default function Conti() {
               onChange={(e) => setContiNote(e.target.value)}
               rows={6}
               placeholder="오늘의 묵상을 기록하세요"
-              className="min-h-32 w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2.5 pb-5 text-sm leading-relaxed text-slate-700 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="min-h-32 w-full resize-none rounded-2xl border border-transparent bg-slate-50 px-4 py-3 pb-5 text-sm leading-relaxed text-slate-700 outline-none focus:border-indigo-400 dark:bg-slate-800 dark:text-slate-200"
             />
             {/* corner resize grip at the box's bottom-right, like the PC resize
                 handle — works on touch too, where the CSS resize corner doesn't
@@ -1062,7 +1062,7 @@ export default function Conti() {
           <div className="flex gap-2">
             <button
               onClick={() => setShowView(true)}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 py-3 text-sm font-bold text-white active:bg-indigo-700"
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 py-3.5 text-[15px] font-bold text-white active:bg-indigo-700"
             >
               <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
@@ -1076,7 +1076,7 @@ export default function Conti() {
                 target="_blank"
                 rel="noreferrer"
                 onClick={(e) => { e.preventDefault(); openYouTube(playlistUrl); }}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-red-600 py-3 text-sm font-bold text-white active:bg-red-700"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-red-600 py-3.5 text-[15px] font-bold text-white active:bg-red-700"
               >
                 <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
                   <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8ZM9.6 15.6V8.4l6.3 3.6-6.3 3.6Z" />
@@ -1166,7 +1166,7 @@ export default function Conti() {
                   setShareStage(null);
                 }
               }}
-              className="flex-1 rounded-lg border border-slate-200 py-2.5 text-sm font-semibold text-slate-700 active:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:active:bg-slate-800"
+              className="flex-1 rounded-xl bg-slate-100 py-3 text-sm font-semibold text-slate-700 active:bg-slate-200 disabled:opacity-60 dark:bg-slate-800 dark:text-slate-200 dark:active:bg-slate-700"
             >
               {shareStage ? (
                 <span className="flex items-center justify-center gap-1.5">
@@ -1198,7 +1198,7 @@ export default function Conti() {
                   setPdfBusy(false);
                 }
               }}
-              className="flex-1 rounded-lg border border-slate-200 py-2.5 text-sm font-semibold text-slate-700 active:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:active:bg-slate-800"
+              className="flex-1 rounded-xl bg-slate-100 py-3 text-sm font-semibold text-slate-700 active:bg-slate-200 disabled:opacity-60 dark:bg-slate-800 dark:text-slate-200 dark:active:bg-slate-700"
             >
               다운로드
             </button>

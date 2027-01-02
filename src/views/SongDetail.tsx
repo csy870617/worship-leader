@@ -128,7 +128,7 @@ export default function SongDetail() {
       </div>
 
       <div className="flex items-start justify-between gap-3">
-        <h1 className="text-2xl font-bold leading-snug text-slate-900 dark:text-slate-50">
+        <h1 className="text-[26px] font-bold leading-snug tracking-tight text-slate-900 dark:text-slate-50">
           {song.title}
         </h1>
         <div className="-mr-1 mt-0.5 flex items-center">
@@ -204,7 +204,7 @@ export default function SongDetail() {
                 <Link
                   key={t}
                   to={`/browse?axis=theme&theme=${encodeURIComponent(t)}`}
-                  className="rounded-full bg-slate-100 px-3 py-1 text-sm font-medium text-slate-700 active:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:active:bg-slate-700"
+                  className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[13px] font-medium text-slate-700 active:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:active:bg-slate-700"
                 >
                   {t}
                 </Link>
@@ -222,15 +222,15 @@ export default function SongDetail() {
         )}
       </div>
 
-      <section className="mt-6">
-        <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+      <section className="mt-7 border-t border-slate-100 pt-6 dark:border-slate-800">
+        <h2 className="mb-2 text-xs font-medium text-slate-400 dark:text-slate-500">
           송폼 · 메모 · 유튜브 · 악보
         </h2>
         <SongAttachEditor
           songId={song.id}
           songTitle={song.title}
           withMemo
-          className="space-y-3 rounded-xl border border-slate-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
+          className="space-y-5"
         />
       </section>
 
@@ -241,7 +241,7 @@ export default function SongDetail() {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+      <p className="mb-1.5 text-xs font-medium text-slate-400 dark:text-slate-500">
         {label}
       </p>
       {children}

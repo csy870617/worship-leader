@@ -21,7 +21,7 @@ export default function SongList({ songs }: { songs: Song[] }) {
     );
   }
   return (
-    <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+    <ul>
       {songs.map((song) => (
         <SongRow
           key={song.id}
@@ -50,10 +50,10 @@ const SongRow = memo(function SongRow({
   onConti: (id: string) => void;
 }) {
   return (
-    <li className="flex items-center">
+    <li className="mx-4 flex items-center border-b border-slate-100 last:border-b-0 dark:border-slate-800">
       <Link
         to={`/song/${song.id}`}
-        className="flex min-w-0 flex-1 items-center gap-2 px-4 py-3 active:bg-slate-50 dark:active:bg-slate-800/60"
+        className="flex min-w-0 flex-1 items-center gap-3 py-3.5 pr-1 active:opacity-60"
       >
         <span className="min-w-0 flex-1 truncate font-medium text-slate-800 dark:text-slate-100">
           {song.title}
@@ -62,12 +62,16 @@ const SongRow = memo(function SongRow({
           {song.keys.map((k) => (
             <KeyBadge key={k} k={k} />
           ))}
-          {song.tempos.map((t) => (
-            <TempoBadge key={t} t={t} />
-          ))}
+          {song.tempos.length > 0 && (
+            <span className="ml-1.5 flex min-w-[3.4rem] items-center gap-1.5">
+              {song.tempos.map((t) => (
+                <TempoBadge key={t} t={t} />
+              ))}
+            </span>
+          )}
         </span>
       </Link>
-      <div className="flex shrink-0 items-center pr-2">
+      <div className="flex -mr-1.5 shrink-0 items-center">
         <AddToContiButton active={inConti} onToggle={() => onConti(song.id)} />
         <FavoriteButton active={fav} onToggle={() => onFav(song.id)} />
       </div>

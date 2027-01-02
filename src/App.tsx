@@ -130,11 +130,13 @@ export default function App() {
         <div className="flex min-h-screen w-full min-w-0 flex-1 flex-col md:border-x md:border-slate-100 md:dark:border-slate-800">
           {/* Mobile header */}
           {!hideMobileChrome && (
-            <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-slate-100 bg-white px-4 dark:border-slate-800 dark:bg-slate-900 md:hidden">
-              <h1 className="text-base font-bold tracking-tight">Worship Leader</h1>
-              <div className="flex items-center gap-2">
+            <header className="sticky top-0 z-20 flex h-14 items-center justify-between bg-white px-4 dark:bg-slate-900 md:hidden">
+              <h1 className="flex items-baseline gap-2 text-lg font-bold tracking-tight">
+                Worship Leader
+                <span className="text-xs font-normal tracking-normal text-slate-400 dark:text-slate-500">{songs.length}곡</span>
+              </h1>
+              <div className="-mr-1.5 flex items-center gap-1">
                 {controls}
-                <span className="text-xs text-slate-400 dark:text-slate-500">{songs.length}곡</span>
               </div>
             </header>
           )}
@@ -177,7 +179,7 @@ export default function App() {
               <Icon />
               {label}
               {badge && contiCount > 0 && (
-                <span className="absolute right-1/2 top-1.5 translate-x-3 rounded-full bg-indigo-600 px-1.5 text-[10px] font-bold leading-4 text-white">
+                <span className="absolute left-1/2 top-1 ml-1.5 min-w-4 rounded-full bg-indigo-600 px-1 text-center ring-2 ring-white dark:ring-slate-900 text-[10px] font-bold leading-4 text-white">
                   {contiCount}
                 </span>
               )}
