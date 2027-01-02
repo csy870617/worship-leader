@@ -3,12 +3,15 @@
 // A small sync record { uid, at, dirty } is kept in localStorage:
 //   • at    = updatedAt of the cloud doc this device last synced with
 //   • dirty = local has un-pushed changes since then
+// plus a hash record of that synced data (see merge3). When another device has
+// written in the meantime, both sides' changes since then are merged; every
+// push reads the cloud doc first, so it can't overwrite an unseen edit.
 //
 // On login we compare the cloud doc's updatedAt against `at` to decide who wins,
 // so deletions made on one device propagate to others (no union-resurrection).
 // First-ever login on a device unions (to preserve pre-login local data); an
 // account switch takes the cloud as truth (no cross-account contamination).
-import { doc, getDoc, onSnapshot, setDoc } from "firebase/firestore";
+import { doc, getDoc, onSnapshot, runTransaction } from "firebase/firestore";
 import type { User } from "firebase/auth";
 import { db, onAuth } from "./firebase";
 import type { Song } from "../types";
@@ -45,6 +48,7 @@ import {
   type SongAttach,
 } from "./songAttach";
 import { mergeAttach } from "./mergeAttach";
+import { hashTree, merge3, type HashTree } from "./merge3";
 
 interface CloudDoc {
   userSongs: Song[];
@@ -137,18 +141,38 @@ interface SyncMeta {
   at: number;
   dirty: boolean;
 }
-function getMeta(): SyncMeta | null {
+// read once, then kept in memory: another open tab writes the same localStorage
+// keys, and its stamp says nothing about the data THIS tab is holding
+let meta: SyncMeta | null | undefined;
+let base: HashTree | undefined;
+const BASE = "wl.syncBase";
+function readLS(key: string): any {
   try {
-    const raw = localStorage.getItem(META);
-    const o = raw ? JSON.parse(raw) : null;
-    return o && typeof o.uid === "string" ? o : null;
+    return JSON.parse(localStorage.getItem(key) ?? "null");
   } catch {
     return null;
   }
 }
-function saveMeta(uid: string, at: number, dirty: boolean) {
+function getMeta(): SyncMeta | null {
+  if (meta === undefined) {
+    const o = readLS(META);
+    meta = o && typeof o.uid === "string" ? (o as SyncMeta) : null;
+    const b = readLS(BASE);
+    // only usable when it's the record of exactly that synced version
+    if (meta && b && b.uid === meta.uid && b.at === meta.at) base = b.tree;
+  }
+  return meta;
+}
+/** `synced`: the cloud data of version `at`; omit to leave the record as it is. */
+function saveMeta(uid: string, at: number, dirty: boolean, synced?: LocalSnapshot) {
+  if (meta?.uid !== uid) base = undefined; // another account's record
+  meta = { uid, at, dirty };
   try {
-    localStorage.setItem(META, JSON.stringify({ uid, at, dirty }));
+    if (synced) {
+      base = hashTree(synced);
+      localStorage.setItem(BASE, JSON.stringify({ uid, at, tree: base }));
+    }
+    localStorage.setItem(META, JSON.stringify(meta));
   } catch (e) {
     console.warn("[sync] meta persist failed", e);
   }
@@ -156,6 +180,23 @@ function saveMeta(uid: string, at: number, dirty: boolean) {
 function markDirty() {
   const m = getMeta();
   if (m && !m.dirty) saveMeta(m.uid, m.at, true);
+}
+
+/** A cloud doc in the shape of a local snapshot. */
+function fromCloud(d: Partial<CloudDoc>): LocalSnapshot {
+  return clean({
+    userSongs: d.userSongs ?? [],
+    favorites: d.favorites ?? [],
+    ...readContis(d),
+    history: d.history ?? {},
+    hidden: d.hidden ?? [],
+    overrides: d.overrides ?? {},
+    songAttach: d.songAttach ?? {},
+  });
+}
+/** This device's data with what other devices changed since the last sync. */
+function combine(local: LocalSnapshot, remote: LocalSnapshot): LocalSnapshot {
+  return base ? merge3(local, remote, base) : mergeUnion(local, remote);
 }
 
 // ---- runtime state ----
@@ -195,6 +236,32 @@ function clean<T>(v: T): T {
   return JSON.parse(JSON.stringify(v));
 }
 
+// versions this tab wrote or already took in; they can still arrive afterwards
+const seen = new Set<number>();
+let arrived: { uid: string; remote: CloudDoc } | null = null;
+
+/** Another device (or tab) saved a new version. */
+function onRemote(uid: string, remote: CloudDoc) {
+  const m = getMeta();
+  if (!m || m.uid !== uid || currentUser?.uid !== uid) return;
+  // any stamp other than the one this device last wrote/applied means
+  // another device wrote. Not ">": stamps come from each device's own clock,
+  // so a device whose clock runs ahead would ignore everyone else's edits
+  if (remote.updatedAt === m.at || seen.has(remote.updatedAt)) return;
+  const theirs = fromCloud(remote);
+  seen.add(remote.updatedAt);
+  if (m.dirty) {
+    // un-pushed edits here → keep both sides' changes and push the result
+    applyDoc(combine(clean(snapshotLocal()), theirs));
+    saveMeta(uid, remote.updatedAt, true, theirs);
+    schedulePush();
+  } else {
+    // no local edits → accept the newer remote (deletions land)
+    applyDoc(theirs);
+    saveMeta(uid, remote.updatedAt, false, theirs);
+  }
+}
+
 // live-apply remote changes pushed from another device
 function startLiveListener(uid: string) {
   unsubscribeDoc?.();
@@ -205,25 +272,9 @@ function startLiveListener(uid: string) {
       if (snap.metadata.hasPendingWrites) return; // our own un-acked write echoing back
       if (!snap.exists()) return;
       const remote = snap.data() as CloudDoc;
-      const meta = getMeta();
-      if (!meta || meta.uid !== uid) return;
-      // any stamp other than the one this device last wrote/applied means
-      // another device wrote. Not ">": stamps come from each device's own clock,
-      // so a device whose clock runs ahead would ignore everyone else's edits
-      // (and then overwrite them with its next push)
-      if (remote.updatedAt !== meta.at) {
-        if (meta.dirty) {
-          // another device pushed while we hold un-pushed edits → merge both
-          // sides (never drop either's memo) and push the reconciled result,
-          // instead of ignoring the remote and later clobbering it on our push
-          applyDoc(mergeUnion(snapshotLocal(), remote));
-          schedulePush();
-        } else {
-          // no local edits → accept the newer remote (deletions land)
-          applyDoc(remote);
-          saveMeta(uid, remote.updatedAt, false);
-        }
-      }
+      // mid-push: look at it once the push has settled what the cloud holds
+      if (pushing) arrived = { uid, remote };
+      else onRemote(uid, remote);
     },
     (e) => console.warn("[sync] live listener error", e)
   );
@@ -247,18 +298,57 @@ function applyDoc(d: Partial<CloudDoc> | LocalSnapshot) {
   }
 }
 
+let pushing = false;
+let retryMs = 10_000;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
 async function pushNow() {
   if (!db || !currentUser) return;
+  if (pushing) return; // a dirty rest is pushed when the running one is done
+  pushing = true;
   const uid = currentUser.uid;
   const seq = localSeq;
-  const payload: CloudDoc = clean({ ...snapshotLocal(), updatedAt: Date.now() });
+  const local: LocalSnapshot = clean(snapshotLocal());
+  const at = getMeta()?.at;
+  let failed = false;
   try {
-    await setDoc(userRef(uid), payload); // full replace → deletions propagate
-    // edits made while this write was in flight aren't in it: stay dirty so
-    // they are still pushed (a quick close would otherwise drop them)
-    if (currentUser?.uid === uid) saveMeta(uid, payload.updatedAt, localSeq !== seq);
+    const { merged, updatedAt, read } = await runTransaction(db, async (tx) => {
+      const snap = await tx.get(userRef(uid));
+      const remote = snap.exists() ? (snap.data() as CloudDoc) : null;
+      const merged = remote && remote.updatedAt !== at ? combine(local, fromCloud(remote)) : local;
+      let updatedAt = Date.now();
+      if (updatedAt === remote?.updatedAt) updatedAt++; // versions must differ
+      tx.set(userRef(uid), clean({ ...merged, updatedAt })); // full replace → deletions propagate
+      return { merged, updatedAt, read: remote?.updatedAt };
+    });
+    if (currentUser?.uid === uid) {
+      if (read !== undefined) seen.add(read);
+      seen.add(updatedAt);
+      // take in what other devices had added, under any edit made meanwhile
+      if (merged !== local) applyDoc(merge3(clean(snapshotLocal()), merged, hashTree(local)));
+      // edits made while this write was in flight aren't in it: stay dirty so
+      // they are still pushed (a quick close would otherwise drop them)
+      saveMeta(uid, updatedAt, localSeq !== seq, clean(merged));
+    }
+    retryMs = 10_000;
   } catch (e) {
+    // offline, mostly. The edits stay marked dirty: tried again when back
+    // online, when the app is opened or hidden, and every so often
+    failed = true;
     console.warn("[sync] push failed", e);
+  } finally {
+    pushing = false;
+  }
+  if (arrived) {
+    const a = arrived;
+    arrived = null;
+    onRemote(a.uid, a.remote);
+  }
+  if (!getMeta()?.dirty) return;
+  if (!failed) schedulePush();
+  else {
+    if (retryTimer) clearTimeout(retryTimer);
+    retryTimer = setTimeout(flush, retryMs);
+    retryMs = Math.min(retryMs * 2, 300_000);
   }
 }
 
@@ -305,7 +395,7 @@ async function onLogin(user: User) {
       // yet: what's here is the previous account's (safe in ITS cloud doc).
       // Seeding would copy it into this account — start this one empty instead.
       applyDoc({});
-      saveMeta(user.uid, 0, false);
+      saveMeta(user.uid, 0, false, fromCloud({}));
     } else if (!remote) {
       // mark dirty before pushing so a failed/offline push doesn't leave sync
       // meta permanently unset (which would silently disable dirty-tracking)
@@ -315,27 +405,30 @@ async function onLogin(user: User) {
       // first sync ever on this device → union so pre-login local survives
       saveMeta(user.uid, 0, true);
       applyDoc(mergeUnion(snapshotLocal(), remote, true));
+      saveMeta(user.uid, remote.updatedAt, true, fromCloud(remote));
       await pushNow();
     } else if (meta.uid !== user.uid) {
       // different account on this device → take cloud as truth
       applyDoc(remote);
-      saveMeta(user.uid, remote.updatedAt, false);
+      saveMeta(user.uid, remote.updatedAt, false, fromCloud(remote));
     } else if (remote.updatedAt !== meta.at) {
       // same user returning, and another device wrote since (see the live
       // listener on why this isn't a ">" clock comparison)
       if (meta.dirty) {
-        // both sides changed → union (avoids data loss in this rare conflict)
-        applyDoc(mergeUnion(snapshotLocal(), remote));
+        // both sides changed → keep both sides' changes
+        const theirs = fromCloud(remote);
+        applyDoc(combine(clean(snapshotLocal()), theirs));
+        saveMeta(user.uid, remote.updatedAt, true, theirs);
         await pushNow();
       } else {
         // remote is newer and we have no local edits → accept it (deletions land)
         applyDoc(remote);
-        saveMeta(user.uid, remote.updatedAt, false);
+        saveMeta(user.uid, remote.updatedAt, false, fromCloud(remote));
       }
     } else if (meta.dirty) {
       await pushNow(); // our local edits win
     } else {
-      saveMeta(user.uid, remote.updatedAt, false); // already in sync
+      saveMeta(user.uid, remote.updatedAt, false, fromCloud(remote)); // already in sync
     }
     // keep pulling changes other devices make while this one stays open
     if (currentUser?.uid === user.uid) {
@@ -393,10 +486,16 @@ export function initSync() {
   // edit-then-close doesn't wait until the next login to reach the cloud
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") flush();
-    else retryLogin();
+    else {
+      retryLogin();
+      flush();
+    }
   });
   window.addEventListener("pagehide", flush);
-  window.addEventListener("online", retryLogin);
+  window.addEventListener("online", () => {
+    retryLogin();
+    flush();
+  });
 
   onAuth((user) => {
     if (user) onLogin(user);
