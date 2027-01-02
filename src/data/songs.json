@@ -1206,10 +1206,9 @@
     },
     {
       "id": "c_14x8e1e",
-      "title": "내 마음속에 전부가 되신",
+      "title": "내 마음 속 전부를",
       "keys": [
-        "E",
-        "F"
+        "E"
       ],
       "tempos": [
         "SLOW"
@@ -1673,20 +1672,6 @@
       "hymnNo": null
     },
     {
-      "id": "c_1jjunbn",
-      "title": "네 기쁨이 풀릴 때까지",
-      "keys": [
-        "G"
-      ],
-      "tempos": [
-        "SLOW"
-      ],
-      "themes": [
-        "축복과 교제"
-      ],
-      "hymnNo": null
-    },
-    {
       "id": "b_1mceb5g",
       "title": "놀라운 주의 사랑",
       "keys": [
@@ -1706,20 +1691,6 @@
       "keys": [
         "E",
         "F",
-        "G"
-      ],
-      "tempos": [
-        "SLOW"
-      ],
-      "themes": [
-        "은혜와 사랑"
-      ],
-      "hymnNo": null
-    },
-    {
-      "id": "c_1an0qdo",
-      "title": "눈물 많은 세상에",
-      "keys": [
         "G"
       ],
       "tempos": [
@@ -1789,10 +1760,9 @@
     },
     {
       "id": "c_e0i6jk",
-      "title": "다시 일어납니다",
+      "title": "다시 일어섭니다",
       "keys": [
-        "F",
-        "G"
+        "Ab"
       ],
       "tempos": [
         "SLOW"
@@ -2531,20 +2501,6 @@
       ],
       "themes": [
         "회개와 고백"
-      ],
-      "hymnNo": null
-    },
-    {
-      "id": "c_1hpcude",
-      "title": "사랑의 원자탄",
-      "keys": [
-        "G"
-      ],
-      "tempos": [
-        "FAST"
-      ],
-      "themes": [
-        "선교와 승리"
       ],
       "hymnNo": null
     },
@@ -3386,9 +3342,9 @@
     },
     {
       "id": "c_1t562q5",
-      "title": "어둠을 찢고",
+      "title": "어둠을 찢으신 빛",
       "keys": [
-        "A"
+        "D"
       ],
       "tempos": [
         "FAST"
@@ -3889,21 +3845,6 @@
       "isHymn": true
     },
     {
-      "id": "c_1ts6osp",
-      "title": "오 위대하신 주",
-      "keys": [
-        "A",
-        "B"
-      ],
-      "tempos": [
-        "SLOW"
-      ],
-      "themes": [
-        "경배와 찬양"
-      ],
-      "hymnNo": null
-    },
-    {
       "id": "b_njfuz1",
       "title": "오 이 기쁨",
       "keys": [
@@ -4061,20 +4002,6 @@
       "hymnNo": null
     },
     {
-      "id": "c_1825abd",
-      "title": "온 땅의 창조주",
-      "keys": [
-        "G"
-      ],
-      "tempos": [
-        "MEDIUM"
-      ],
-      "themes": [
-        "경배와 찬양"
-      ],
-      "hymnNo": null
-    },
-    {
       "id": "b_wkzo8g",
       "title": "온 땅이여 주를",
       "keys": [
@@ -4219,20 +4146,6 @@
       "hymnNo": null
     },
     {
-      "id": "c_jxxkpw",
-      "title": "요한의 고백",
-      "keys": [
-        "G"
-      ],
-      "tempos": [
-        "SLOW"
-      ],
-      "themes": [
-        "회개와 고백"
-      ],
-      "hymnNo": null
-    },
-    {
       "id": "b_gh0zb9",
       "title": "우리 모일 때 주 성령 임하리",
       "keys": [
@@ -4342,20 +4255,6 @@
       ],
       "themes": [
         "경배와 찬양"
-      ],
-      "hymnNo": null
-    },
-    {
-      "id": "c_a43ykz",
-      "title": "우리가 우리를 기억하듯",
-      "keys": [
-        "F"
-      ],
-      "tempos": [
-        "SLOW"
-      ],
-      "themes": [
-        "은혜와 사랑"
       ],
       "hymnNo": null
     },
@@ -4615,21 +4514,6 @@
       ],
       "themes": [
         "회개와 고백"
-      ],
-      "hymnNo": null
-    },
-    {
-      "id": "c_171amos",
-      "title": "이곳에서 우리는",
-      "keys": [
-        "F",
-        "G"
-      ],
-      "tempos": [
-        "SLOW"
-      ],
-      "themes": [
-        "경배와 찬양"
       ],
       "hymnNo": null
     },
@@ -5495,20 +5379,6 @@
       "hymnNo": null
     },
     {
-      "id": "c_4iq049",
-      "title": "주를 맞이할 준비",
-      "keys": [
-        "G"
-      ],
-      "tempos": [
-        "MEDIUM"
-      ],
-      "themes": [
-        "선교와 승리"
-      ],
-      "hymnNo": null
-    },
-    {
       "id": "b_lalyq2",
       "title": "주를 위한 이곳에",
       "keys": [
@@ -5577,20 +5447,6 @@
       ],
       "themes": [
         "회개와 고백"
-      ],
-      "hymnNo": null
-    },
-    {
-      "id": "c_113dd0r",
-      "title": "주만의 지혜",
-      "keys": [
-        "G"
-      ],
-      "tempos": [
-        "SLOW"
-      ],
-      "themes": [
-        "은혜와 사랑"
       ],
       "hymnNo": null
     },
@@ -6209,10 +6065,9 @@
     },
     {
       "id": "c_1motn4l",
-      "title": "하나님의 숨결",
+      "title": "하나님의 숨결이여",
       "keys": [
-        "C",
-        "D"
+        "A"
       ],
       "tempos": [
         "SLOW"
@@ -6544,22 +6399,6 @@
       "isHymn": true
     },
     {
-      "id": "h_090",
-      "title": "괴로운 백성들이여",
-      "keys": [
-        "G",
-        "A"
-      ],
-      "tempos": [
-        "SLOW"
-      ],
-      "themes": [
-        "회개와 고백"
-      ],
-      "hymnNo": null,
-      "isHymn": true
-    },
-    {
       "id": "b_ggdup5",
       "title": "구주를 생각만 해도",
       "keys": [
@@ -6787,10 +6626,9 @@
     },
     {
       "id": "h_076",
-      "title": "내 모양 이대로",
+      "title": "내 모습 이대로",
       "keys": [
-        "F",
-        "G"
+        "D"
       ],
       "tempos": [
         "SLOW"
@@ -6798,8 +6636,7 @@
       "themes": [
         "회개와 고백"
       ],
-      "hymnNo": null,
-      "isHymn": true
+      "hymnNo": null
     },
     {
       "id": "b_ftb1o4",
@@ -6904,22 +6741,6 @@
         "은혜와 사랑"
       ],
       "hymnNo": 382,
-      "isHymn": true
-    },
-    {
-      "id": "h_061",
-      "title": "늘 지켜 주시네",
-      "keys": [
-        "G",
-        "A"
-      ],
-      "tempos": [
-        "MEDIUM"
-      ],
-      "themes": [
-        "은혜와 사랑"
-      ],
-      "hymnNo": null,
       "isHymn": true
     },
     {
@@ -7149,9 +6970,8 @@
     },
     {
       "id": "h_033",
-      "title": "영화로신 주 이름",
+      "title": "큰 영화로신 주",
       "keys": [
-        "G",
         "A"
       ],
       "tempos": [
@@ -7160,7 +6980,7 @@
       "themes": [
         "경배와 찬양"
       ],
-      "hymnNo": null,
+      "hymnNo": 35,
       "isHymn": true
     },
     {
@@ -7176,22 +6996,6 @@
         "회개와 고백"
       ],
       "hymnNo": null
-    },
-    {
-      "id": "h_056",
-      "title": "예수 그리스도 세상의 빛",
-      "keys": [
-        "G",
-        "A"
-      ],
-      "tempos": [
-        "MEDIUM"
-      ],
-      "themes": [
-        "경배와 찬양"
-      ],
-      "hymnNo": null,
-      "isHymn": true
     },
     {
       "id": "b_1648a1t",
@@ -7346,10 +7150,9 @@
     },
     {
       "id": "h_031",
-      "title": "우리들의 싸울 무기는",
+      "title": "우리들의 싸울 것은",
       "keys": [
-        "G",
-        "A"
+        "G"
       ],
       "tempos": [
         "FAST"
@@ -7357,7 +7160,7 @@
       "themes": [
         "선교와 승리"
       ],
-      "hymnNo": null,
+      "hymnNo": 350,
       "isHymn": true
     },
     {
@@ -7525,22 +7328,6 @@
         "선교와 승리"
       ],
       "hymnNo": 357,
-      "isHymn": true
-    },
-    {
-      "id": "h_097",
-      "title": "주 밤새도록 내게 말씀하시네",
-      "keys": [
-        "G",
-        "A"
-      ],
-      "tempos": [
-        "SLOW"
-      ],
-      "themes": [
-        "은혜와 사랑"
-      ],
-      "hymnNo": null,
       "isHymn": true
     },
     {
@@ -7801,22 +7588,6 @@
       "isHymn": true
     },
     {
-      "id": "h_058",
-      "title": "참 아름다운 빛을 주신 주",
-      "keys": [
-        "G",
-        "A"
-      ],
-      "tempos": [
-        "MEDIUM"
-      ],
-      "themes": [
-        "경배와 찬양"
-      ],
-      "hymnNo": null,
-      "isHymn": true
-    },
-    {
       "id": "b_mg2gix",
       "title": "참 아름다워라",
       "keys": [
@@ -7920,22 +7691,6 @@
         "선교와 승리"
       ],
       "hymnNo": 510,
-      "isHymn": true
-    },
-    {
-      "id": "h_020",
-      "title": "할렐루야 찬양하세",
-      "keys": [
-        "G",
-        "A"
-      ],
-      "tempos": [
-        "FAST"
-      ],
-      "themes": [
-        "경배와 찬양"
-      ],
-      "hymnNo": null,
       "isHymn": true
     },
     {
